@@ -169,7 +169,8 @@ Each is a skill that fires at the moment its judgment applies — e.g. `laziness
 - ✅ Plugin manifests, skill frontmatter, agent frontmatter, internal markdown links, execution-router data, and cloud-reference routing are validated by `scripts/validate_plugin.py`.
 - ✅ Unit tests cover the execution router and local session memory adapter. CI runs them on every push and pull request.
 - ✅ The local session adapter was smoke-tested against a real Desktop `sessions.db` schema and stayed inside the requested workspace.
-- ⚠️ The launchd scheduler is implemented and probed but has not run a live overnight job yet; CLI auth is the activation prerequisite.
+- ✅ In-session fan-out smoke-tested live: a read-only subagent verified plugin structure end-to-end in a Desktop session with zero setup.
+- ⚠️ The launchd scheduler is implemented and probed but has not run a live overnight job yet; CLI auth is the one-time activation prerequisite, and unattended modes degrade gracefully without it.
 - ⚠️ Background subagent permission behavior is documented from Devin docs but still needs a live foreground/background matrix on each installation.
 - ⚠️ The `benny` automation pack is documented and lane-gated but has not run a live Slack trigger yet.
 
