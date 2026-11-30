@@ -1,67 +1,50 @@
-schema_version: 1
+schema_version: 2
 lanes:
   cloud-native:
     surface: cloud
     tools: direct
-    supports:
-      - vm-isolation
-      - cross-platform
-      - cloud-agent-modes
-      - durable
-      - automations
-      - review
-      - live-pr-takeover
-      - cloud-history
-      - parallel-fanout
-      - inspect-events
-  cloud-via-mcp:
+    note: unchanged cloud behavior with direct cloud orchestration tools
+  local-full:
     surface: desktop-local
-    server: devin-cloud
-    supports:
-      - vm-isolation
-      - cross-platform
-      - cloud-agent-modes
-      - durable
-      - automations
-      - review
-      - live-pr-takeover
-      - cloud-history
-      - parallel-fanout
-      - inspect-events
-  local-subagent:
-    surface: desktop-local
-    tool: run_subagent
-    supports:
-      - same-machine
-      - local-ui
-      - low-cost
-      - parallel-fanout
-      - write-files
-      - interactive-pr
-      - local-history
+    isolation:
+      default: git-worktree
+      stronger: seatbelt-sandbox-or-docker
+    durability: launchd-headless-cli-while-mac-awake
+    pr_loops: gh
+    memory: local-sessions-db
+    fleet: macos-native-plus-linux-via-docker
   blocked:
     side_effects: forbidden
-cloud_only_requirements:
+    only_for:
+      - lid-closed-durability
+      - windows-platform
+      - cloud-history
+      - cloud-agent-modes
+cloud_resource_only_requirements:
+  - cloud-history
+  - cloud-agent-modes
+physically_blocked_local_requirements:
+  - lid-closed-durability
+  - windows-platform
+local_capable_requirements:
+  - same-machine
+  - local-ui
+  - parallel-fanout
+  - write-files
+  - low-cost
+  - inspect-events
+  - local-history
+  - interactive-pr
   - vm-isolation
   - cross-platform
-  - cloud-agent-modes
   - durable
   - automations
   - review
   - live-pr-takeover
-  - cloud-history
-local_only_requirements:
-  - same-machine
-  - local-ui
-  - local-history
 selection:
   cloud_surface: cloud-native
-  cloud_only_requirements:
-    connected: cloud-via-mcp
-    absent: blocked
-  same_machine_without_cloud_requirements:
-    subagents_enabled: local-subagent
-    subagents_disabled: blocked
+  local_surface: local-full
+  cloud_resource_or_physical_impossibility: blocked
 blocked_contract:
   prefix: BLOCKED
   required_fields:

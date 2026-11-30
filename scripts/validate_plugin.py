@@ -15,7 +15,7 @@ CLOUD_TOOLS = [
     'devin_schedule_manage', 'devin_playbook_manage', 'devin_knowledge_manage', 'run_workflow',
     'git_take_over_pr', 'git_pr_checks', 'git_stack', 'git_view_pr',
 ]
-LANE_TOKENS = ['cloud-native', 'cloud-via-mcp', 'local-subagent', 'cloud lane', 'blocked lane']
+LANE_TOKENS = ['cloud-native', 'local-full', 'local-subagent', 'blocked']
 AGENT_ALLOWED_FIELDS = {'name', 'description', 'model', 'allowed-tools', 'tools', 'max-nesting'}
 SECRET_PATTERNS = [
     re.compile(r'cog_[A-Za-z0-9_\-]{12,}'),
@@ -82,22 +82,8 @@ def validate_manifests(errors: list[str], warnings: list[str]) -> None:
             if root.get(key) != devin.get(key):
                 errors.append(f'plugin manifests disagree on {key}: {root.get(key)!r} != {devin.get(key)!r}')
 
-    mcp = validate_json_file(ROOT / '.mcp.json', errors, required=True)
-    if mcp is not None:
-        servers = mcp.get('mcpServers')
-        if not isinstance(servers, dict) or not servers:
-            errors.append('.mcp.json must contain a non-empty mcpServers object')
-        else:
-            devin_cloud = servers.get('devin-cloud')
-            if not isinstance(devin_cloud, dict):
-                errors.append('.mcp.json missing mcpServers.devin-cloud')
-            elif devin_cloud.get('url') != 'https://mcp.devin.ai/mcp':
-                errors.append('mcpServers.devin-cloud.url must be https://mcp.devin.ai/mcp')
-        serialized = json.dumps(mcp)
-        if re.search(r'cog_[A-Za-z0-9_\-]{8,}', serialized):
-            errors.append('.mcp.json appears to contain a real Devin API key')
-    else:
-        warnings.append('.mcp.json missing; optional Devin Cloud lane cannot be predeclared')
+    if (ROOT / '.mcp.json').exists():
+        errors.append('.mcp.json must not exist: local sessions have no cloud control-plane dependency')
 
 
 
@@ -126,15 +112,15 @@ def validate_execution_router(errors: list[str]) -> None:
         errors.append('skills/poteto-mode/references/execution-router.yaml is missing')
         return
     text = read(yaml_path)
-    for lane in ('cloud-native', 'cloud-via-mcp', 'local-subagent', 'blocked'):
+    for lane in ('cloud-native', 'local-full', 'blocked'):
         if lane not in text:
             errors.append(f'execution-router.yaml missing lane {lane}')
-    cloud_expected = {'vm-isolation', 'cross-platform', 'cloud-agent-modes', 'durable', 'automations', 'review', 'live-pr-takeover', 'cloud-history'}
-    local_expected = {'same-machine', 'local-ui', 'local-history'}
-    if yaml_list(text, 'cloud_only_requirements') != cloud_expected:
-        errors.append('execution-router.yaml cloud_only_requirements drifted from the router contract')
-    if yaml_list(text, 'local_only_requirements') != local_expected:
-        errors.append('execution-router.yaml local_only_requirements drifted from the router contract')
+    cloud_res = {'cloud-history', 'cloud-agent-modes'}
+    physical = {'lid-closed-durability', 'windows-platform'}
+    if yaml_list(text, 'cloud_resource_only_requirements') != cloud_res:
+        errors.append('execution-router.yaml cloud_resource_only_requirements drifted')
+    if yaml_list(text, 'physically_blocked_local_requirements') != physical:
+        errors.append('execution-router.yaml physically_blocked_local_requirements drifted')
 
 def validate_skills(errors: list[str], warnings: list[str]) -> None:
     skill_dirs = sorted((ROOT / 'skills').glob('*/SKILL.md'))

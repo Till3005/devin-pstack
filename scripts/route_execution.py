@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Choose the pstack execution lane from a probed capability matrix."""
+"""Choose the pstack execution lane: cloud-native, local-full, or blocked."""
 from __future__ import annotations
 
 import argparse
@@ -7,25 +7,22 @@ import json
 import sys
 from pathlib import Path
 
-CLOUD_ONLY = {
-    'vm-isolation',
-    'cross-platform',
-    'cloud-agent-modes',
-    'durable',
-    'automations',
-    'review',
-    'live-pr-takeover',
-    'cloud-history',
+# Requirements that only a cloud session itself can satisfy. In a local session
+# these are blocked: not for lack of cloud access, but because they name cloud
+# resources or physical impossibilities.
+CLOUD_RESOURCE_ONLY = {'cloud-history', 'cloud-agent-modes'}
+PHYSICALLY_BLOCKED_LOCAL = {'lid-closed-durability', 'windows-platform'}
+LOCAL_CAPABLE = {
+    'same-machine', 'local-ui', 'parallel-fanout', 'write-files', 'low-cost',
+    'inspect-events', 'local-history', 'interactive-pr',
+    'vm-isolation',      # seatbelt sandbox or Docker container
+    'cross-platform',    # macOS native + Linux via Docker; Windows excluded
+    'durable',           # launchd + headless CLI while the Mac is awake
+    'automations',       # local registry + launchd triggers
+    'review',            # gh-based review triage
+    'live-pr-takeover',  # local watcher loop via launchd/gh
 }
-LOCAL_ONLY = {'same-machine', 'local-ui', 'local-history'}
-KNOWN_REQUIREMENTS = CLOUD_ONLY | LOCAL_ONLY | {
-    'parallel-fanout',
-    'write-files',
-    'low-cost',
-    'inspect-events',
-    'local-history',
-    'interactive-pr',
-}
+KNOWN_REQUIREMENTS = CLOUD_RESOURCE_ONLY | PHYSICALLY_BLOCKED_LOCAL | LOCAL_CAPABLE
 
 
 def load_json(path: str) -> dict:
@@ -36,9 +33,9 @@ def capability_view(payload: dict) -> dict:
     caps = payload.get('capabilities', payload)
     return {
         'surface': caps.get('surface', payload.get('surface', 'unknown')),
-        'devin_mcp': caps.get('control_plane', {}).get('devin_mcp', 'unknown'),
         'subagents': caps.get('local_execution', {}).get('subagents', 'unknown'),
-        'write_permissions': caps.get('local_execution', {}).get('write_permissions', 'unknown'),
+        'scheduler': caps.get('local_execution', {}).get('scheduler', 'unknown'),
+        'docker': caps.get('local_execution', {}).get('docker', 'unknown'),
     }
 
 
@@ -48,70 +45,36 @@ def choose_lane(caps: dict, requirements: set[str]) -> dict:
         return {'lane': 'blocked', 'reasons': ['unknown requirements: ' + ', '.join(unknown)], 'missing': ['known-requirement']}
 
     surface = caps.get('surface', 'unknown')
-    mcp = caps.get('devin_mcp', 'unknown')
-    subagents = caps.get('subagents', 'unknown')
-    cloud_need = sorted(requirements & CLOUD_ONLY)
-    local_need = sorted(requirements & LOCAL_ONLY)
-
-    if cloud_need and local_need:
-        return {
-            'lane': 'blocked',
-            'reasons': [
-                'no single execution lane satisfies both cloud-only requirements (' + ', '.join(cloud_need) +
-                ') and local-machine requirements (' + ', '.join(local_need) + ')'
-            ],
-            'missing': ['decompose the work into separate cloud and local units'],
-        }
+    cloud_resource = sorted(requirements & CLOUD_RESOURCE_ONLY)
+    physical = sorted(requirements & PHYSICALLY_BLOCKED_LOCAL)
 
     if surface == 'cloud':
-        if local_need:
-            return {
-                'lane': 'blocked',
-                'reasons': ['a cloud session cannot directly satisfy local-machine requirements: ' + ', '.join(local_need)],
-                'missing': ['local-hands-or-local-session'],
-            }
         return {'lane': 'cloud-native', 'reasons': ['the session is already running in Devin Cloud'], 'missing': []}
 
-    if cloud_need:
-        if mcp == 'connected':
-            return {
-                'lane': 'cloud-via-mcp',
-                'reasons': ['requirements need cloud capabilities: ' + ', '.join(cloud_need)],
-                'missing': [],
-            }
+    if cloud_resource:
         return {
             'lane': 'blocked',
-            'reasons': ['requirements need cloud capabilities: ' + ', '.join(cloud_need)],
-            'missing': ['connected devin-cloud MCP server'],
+            'reasons': ['requirements name cloud-resident resources: ' + ', '.join(cloud_resource)],
+            'missing': ['run inside a cloud session instead; local sessions do not depend on cloud'],
         }
-
-    if subagents == 'enabled':
-        reasons = ['local subagents are enabled']
-        if local_need:
-            reasons.append('requirements are local-machine work: ' + ', '.join(local_need))
-        elif 'low-cost' in requirements:
-            reasons.append('local execution avoids cloud session cost for same-machine work')
-        else:
-            reasons.append('no cloud-only requirement was declared')
-        return {'lane': 'local-subagent', 'reasons': reasons, 'missing': []}
-
-    if mcp == 'connected' and not local_need:
+    if physical:
         return {
-            'lane': 'cloud-via-mcp',
-            'reasons': ['local subagents are unavailable, but the cloud control plane is connected'],
-            'missing': [],
+            'lane': 'blocked',
+            'reasons': ['physically impossible on this machine: ' + ', '.join(physical)],
+            'missing': ['hardware/OS outside local control'],
         }
 
+    reasons = ['local session: all execution is local']
     missing = []
-    if subagents != 'enabled':
+    if requirements & {'parallel-fanout', 'write-files', 'same-machine', 'local-ui'} and caps.get('subagents') != 'enabled':
         missing.append('enabled local subagents')
-    if mcp != 'connected':
-        missing.append('connected devin-cloud MCP server')
-    return {
-        'lane': 'blocked',
-        'reasons': ['no execution lane can satisfy the request'],
-        'missing': missing,
-    }
+    if requirements & {'durable', 'automations', 'live-pr-takeover'} and caps.get('scheduler') not in {'available', 'unknown'}:
+        missing.append('launchd scheduler')
+    if 'cross-platform' in requirements and caps.get('docker') == 'absent':
+        reasons.append('docker absent: fleet degrades to macOS-only with an explicit coverage gap')
+    if missing:
+        return {'lane': 'blocked', 'reasons': ['local prerequisites missing'], 'missing': missing}
+    return {'lane': 'local-full', 'reasons': reasons, 'missing': []}
 
 
 def parse_requirements(values: list[str]) -> set[str]:
@@ -126,8 +89,8 @@ def parse_requirements(values: list[str]) -> set[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument('--capabilities', required=True, help='JSON produced by probe_devin_local.py or a fixture with the same shape')
-    parser.add_argument('--require', action='append', default=[], help='required capability, comma-separated or repeated')
+    parser.add_argument('--capabilities', required=True)
+    parser.add_argument('--require', action='append', default=[])
     args = parser.parse_args()
     payload = load_json(args.capabilities)
     result = choose_lane(capability_view(payload), parse_requirements(args.require))
