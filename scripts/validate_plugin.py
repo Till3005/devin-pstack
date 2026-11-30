@@ -100,6 +100,42 @@ def validate_manifests(errors: list[str], warnings: list[str]) -> None:
         warnings.append('.mcp.json missing; optional Devin Cloud lane cannot be predeclared')
 
 
+
+def yaml_list(text: str, section: str) -> set[str]:
+    lines = text.splitlines()
+    try:
+        start = lines.index(section + ':') + 1
+    except ValueError:
+        return set()
+    result = set()
+    for line in lines[start:]:
+        if line and not line.startswith(' '):
+            break
+        stripped = line.strip()
+        if stripped.startswith('- '):
+            result.add(stripped[2:])
+    return result
+
+
+def validate_execution_router(errors: list[str]) -> None:
+    md = ROOT / 'skills/poteto-mode/references/execution-router.md'
+    yaml_path = ROOT / 'skills/poteto-mode/references/execution-router.yaml'
+    if not md.exists():
+        errors.append('skills/poteto-mode/references/execution-router.md is missing')
+    if not yaml_path.exists():
+        errors.append('skills/poteto-mode/references/execution-router.yaml is missing')
+        return
+    text = read(yaml_path)
+    for lane in ('cloud-native', 'cloud-via-mcp', 'local-subagent', 'blocked'):
+        if lane not in text:
+            errors.append(f'execution-router.yaml missing lane {lane}')
+    cloud_expected = {'vm-isolation', 'cross-platform', 'cloud-agent-modes', 'durable', 'automations', 'review', 'live-pr-takeover', 'cloud-history'}
+    local_expected = {'same-machine', 'local-ui'}
+    if yaml_list(text, 'cloud_only_requirements') != cloud_expected:
+        errors.append('execution-router.yaml cloud_only_requirements drifted from the router contract')
+    if yaml_list(text, 'local_only_requirements') != local_expected:
+        errors.append('execution-router.yaml local_only_requirements drifted from the router contract')
+
 def validate_skills(errors: list[str], warnings: list[str]) -> None:
     skill_dirs = sorted((ROOT / 'skills').glob('*/SKILL.md'))
     if not skill_dirs:
@@ -210,6 +246,7 @@ def main() -> int:
     validate_manifests(errors, warnings)
     validate_skills(errors, warnings)
     validate_agents(errors, warnings)
+    validate_execution_router(errors)
     validate_markdown_links(errors)
     validate_cloud_reference_routing(errors, warnings)
     validate_secrets(errors)

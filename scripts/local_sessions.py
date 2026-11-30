@@ -17,6 +17,10 @@ REQUIRED = {
     'sessions': {'id', 'working_directory', 'created_at', 'last_activity_at', 'title', 'hidden'},
     'message_nodes': {'session_id', 'node_id', 'chat_message', 'created_at'},
 }
+OPTIONAL = {
+    'tool_call_state': {'session_id', 'tool_call_id', 'tool_call_json', 'tool_call_update_json'},
+    'subagent_heads': {'session_id', 'agent_id', 'chain_node_id', 'updated_at'},
+}
 
 
 def connect(path: Path) -> sqlite3.Connection:
@@ -38,7 +42,7 @@ def probe_schema(path: Path) -> dict[str, Any]:
         db = connect(path)
         try:
             tables = {r[0] for r in db.execute("select name from sqlite_master where type='table'")}
-            for table, required in REQUIRED.items():
+            for table, required in {**REQUIRED, **OPTIONAL}.items():
                 if table in tables:
                     cols = columns(db, table)
                     result['tables'][table] = {
@@ -85,7 +89,7 @@ def workspace_matches(session: sqlite3.Row, workspace: str | None, all_workspace
         return True
     wanted = os.path.normpath(os.path.abspath(os.path.expanduser(workspace)))
     for token in workspace_tokens(session):
-        if token == wanted or wanted.startswith(token.rstrip(os.sep) + os.sep) or token.startswith(wanted.rstrip(os.sep) + os.sep):
+        if token == wanted or token.startswith(wanted.rstrip(os.sep) + os.sep):
             return True
     return False
 
@@ -110,6 +114,58 @@ def snippet(text: str, terms: list[str], width: int = 220) -> str:
     suffix = '…' if end < len(compact) else ''
     return prefix + compact[start:end] + suffix
 
+
+
+def redact(value: Any) -> Any:
+    if isinstance(value, dict):
+        clean = {}
+        for key, item in value.items():
+            if any(word in str(key).lower() for word in ('secret', 'token', 'password', 'authorization', 'api_key', 'apikey')):
+                clean[key] = '[redacted]'
+            else:
+                clean[key] = redact(item)
+        return clean
+    if isinstance(value, list):
+        return [redact(item) for item in value]
+    return value
+
+
+def compact_json(value: Any, limit: int = 600) -> str:
+    text = json.dumps(redact(value), sort_keys=True, separators=(',', ':'))
+    return text[:limit] + ('…' if len(text) > limit else '')
+
+
+def load_tool_events(db: sqlite3.Connection, session_id: str) -> tuple[str, list[dict[str, Any]]]:
+    tables = {r[0] for r in db.execute("select name from sqlite_master where type='table'")}
+    if 'tool_call_state' not in tables:
+        return 'unavailable', []
+    rows = db.execute(
+        'select tool_call_id, tool_call_json, tool_call_update_json from tool_call_state where session_id=? order by rowid asc',
+        (session_id,),
+    ).fetchall()
+    events = []
+    for row in rows:
+        call = parse_json(row['tool_call_json']) or {}
+        update = parse_json(row['tool_call_update_json']) or {}
+        events.append({
+            'tool_call_id': row['tool_call_id'],
+            'title': call.get('title'),
+            'kind': call.get('kind'),
+            'status': update.get('status'),
+            'raw_input': compact_json(call.get('rawInput') or {}),
+        })
+    return 'available', events
+
+
+def load_subagent_heads(db: sqlite3.Connection, session_id: str) -> list[dict[str, Any]]:
+    tables = {r[0] for r in db.execute("select name from sqlite_master where type='table'")}
+    if 'subagent_heads' not in tables:
+        return []
+    rows = db.execute(
+        'select agent_id, chain_node_id, updated_at from subagent_heads where session_id=? order by updated_at asc',
+        (session_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]
 
 def load_sessions(db: sqlite3.Connection, since: int, workspace: str | None, all_workspaces: bool) -> list[sqlite3.Row]:
     rows = db.execute(
@@ -218,7 +274,11 @@ def get_session(args: argparse.Namespace) -> dict[str, Any]:
             'created_at': session['created_at'],
             'last_activity_at': session['last_activity_at'],
         }
+        tool_status, tool_events = load_tool_events(db, args.session_id)
         result['messages'] = messages
+        result['tool_evidence_status'] = tool_status
+        result['tool_calls'] = tool_events
+        result['subagent_heads'] = load_subagent_heads(db, args.session_id)
         return result
     finally:
         db.close()

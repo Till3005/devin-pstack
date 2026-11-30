@@ -1,12 +1,34 @@
 # Changelog
 
+All notable changes to this port. Since 1.0.0, versioning follows the port rather than upstream pstack; older entries retain their upstream-tracking `+devin.N` names.
+
+## [1.1.0]
+
+### Added
+- Devin Desktop local parity architecture with four explicit lanes: `cloud-native`, `cloud-via-mcp`, `local-subagent`, and `blocked`.
+- Native `.devin-plugin/plugin.json` manifest and optional `devin-cloud` MCP declaration using a placeholder-based org-scoped service user key.
+- Local execution router (`scripts/route_execution.py`), runtime probes, plugin validator, and CI validation workflow.
+- Read-only local session memory adapter for Desktop recall, session pickup, automate-me evidence, and audit trails.
+- Desktop setup and troubleshooting docs in `docs/harness/local.md`.
+
+### Changed
+- `poteto-mode`, `swarm`, `arena`, `interrogate`, `how`, and `no-comments` now route fan-out through local subagents or cloud lanes instead of assuming cloud child sessions everywhere.
+- `setup-pstack` now separates cloud agent modes from local subagent profiles and records local permission posture.
+- PR, fleet, autopilot, autonomous-run, eval, benny, and bot-ui playbooks now declare their local interactive or cloud-only lane boundaries explicitly.
+
+## [1.0.0]
+
+Release-ready. Version resets from the upstream-tracking scheme (`0.15.44+devin.N`); the port base remains pstack 0.15.44, noted here for future upstream syncs.
+
+### Fixed
+- `worktree-audit.sh` dropped the dead `~/.cursor` transcript fallback (pure Devin port; `.devin` path is the only location).
+- `statechart` script package renamed `@cursor-skill/*` → `@devin-pstack/statechart`.
+
 ## [0.15.44+devin.4]
 
 ### Fixed
 - **Critical**: removed `disable-model-invocation: true` from all 57 skill manifests. On Cursor this made skills user-invocable only; on Devin it makes them unreachable entirely (not invocable by the model OR by name). Verified live: after install only 4 of 61 skills were callable. Name-mention invocation (`/swarm`, "use interrogate") is Devin's equivalent of Cursor's slash commands, so all skills must remain invocable.
 
-
-All notable changes to this port. Versioning follows upstream pstack; port revisions are marked with `+devin.N`.
 
 ## [0.15.43+devin.3]
 
@@ -37,11 +59,3 @@ All notable changes to this port. Versioning follows upstream pstack; port revis
 - Initial deep port of [pstack](https://github.com/cursor/plugins/tree/main/pstack) v0.15.43 to Devin.
 - `plugin.json` (agent-plugins.org schema), MIT license retained, upstream attribution.
 - 61 skills, 2 agent briefs, benny automation pack, 10-part guide.
-
-## [1.0.0]
-
-Release-ready. Version resets from the upstream-tracking scheme (`0.15.44+devin.N`); the port base remains pstack 0.15.44, noted here for future upstream syncs.
-
-### Fixed
-- `worktree-audit.sh` dropped the dead `~/.cursor` transcript fallback (pure Devin port; `.devin` path is the only location).
-- `statechart` script package renamed `@cursor-skill/*` → `@devin-pstack/statechart`.

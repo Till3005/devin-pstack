@@ -104,7 +104,7 @@ A long chat accumulates context from the last task. When you change subjects, sa
 
 ## Give parallel work its own machine
 
-If you run several agents against one repository on one computer, they will fight over the working tree, the ports, and the build output. The cleanest isolation is a Devin child session — each one gets its own VM and branch, so it can install dependencies, run your app, and record video without touching your machine. Ask the parent chat to spawn child sessions for parallel work.
+If you run several agents against one repository on one computer, they will fight over the working tree, the ports, and the build output. The strongest isolation is a cloud child session, because each one gets its own VM and branch. In Desktop local, use `run_subagent` workers with separate worktrees or private output directories. Ask `/poteto-mode` for parallel work and let the execution router choose the lane; if the contract needs VM isolation and no cloud lane is connected, it should block rather than fake isolation.
 
 When the work has to stay local, ask for a worktree up front:
 

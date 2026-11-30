@@ -27,21 +27,22 @@
 
 [pstack](https://github.com/cursor/plugins/tree/main/pstack) is Lauren Tan ([@poteto](https://github.com/poteto))'s public set of agent skills for Cursor — 64 skills encoding how she works: fan-out sub-agents, adversarial review, slop removal, "prove it works" verification, and a set of named engineering principles.
 
-**devin-pstack is not a find-and-replace port.** Every mechanism that exists only in Cursor has been rebuilt on the real Devin equivalent — child sessions, agent modes, reminders, automations, Devin Review, and the `git_*` tool family. Where Devin has no counterpart, the skill was redesigned rather than stubbed; where Devin has a *better* counterpart, the port takes advantage of it.
+**devin-pstack is not a find-and-replace port.** It routes the same skill entry points through four explicit execution lanes: `cloud-native` inside Devin Cloud, `cloud-via-mcp` when Desktop controls Cloud through the official Devin MCP server, `local-subagent` for same-machine Desktop work, and `blocked` when a required capability is missing. The goal is outcome parity for the user, not pretending a laptop is a cloud VM fleet.
 
 ## Why run pstack on Devin?
 
 Devin gives these skills capabilities they never had on Cursor:
 
-| Capability | On Devin | On Cursor (upstream) |
+| Capability | devin-pstack on Devin | Upstream Cursor shape |
 |---|---|---|
-| Sub-agent isolation | Each `devin_session_create` child gets its own VM and checkout | Shared workspace, manual worktree management |
-| Cross-platform verification | `fleet` playbook fans the same change out to Windows/macOS/Linux children | Single-machine only |
-| PR watching | `git_take_over_pr` streams review comments + CI events live | `watch-pr` polling scripts |
-| Review triage | Devin Review findings feed a structured `triage → end_triage` loop | Bugbot scraping heuristics |
-| Orchestration | `run_workflow` journals every agent call and resumes after crashes | Linear prompt chains |
-| Long-running work | `devin_reminder_manage` RRULE schedules survive session sleep | `/loop` timer prompts |
-| Automations | `devin_automation_manage` — schedules, webhooks, Slack/GitHub/Linear/Jira triggers with approval cards | Manual routines |
+| Same-machine inner loop | `run_subagent` workers explore, edit, verify, and control local UI in Desktop | Shared workspace subagents |
+| Cloud isolation | Cloud child sessions get separate VMs and checkouts | Manual worktree management |
+| Desktop-to-cloud control | Optional `devin-cloud` MCP server creates and inspects real cloud sessions | No equivalent |
+| Cross-platform verification | `fleet` uses cloud platform lanes when a cloud lane is connected; otherwise it blocks honestly | Single-machine only |
+| PR watching | Cloud lanes support live ownership; local interactive babysit uses `gh` and says so | `watch-pr` polling scripts |
+| Review triage | Cloud lanes use Devin Review; local interactive review is manual through `gh` | Bugbot scraping heuristics |
+| Long-running work | Durable reminders, schedules, automations, and autopilot require a cloud lane | `/loop` timer prompts |
+| Local recall | Read-only Desktop session database adapter, schema-probed and workspace-scoped | Transcript globbing |
 
 See [`docs/harness/devin.md`](docs/harness/devin.md) for the full adaptation table.
 
@@ -53,23 +54,31 @@ In any Devin session, say:
 install the plugin from github.com/Till3005/devin-pstack
 ```
 
+For local authoring, clone the repository and run:
+
+```bash
+devin plugins install --local /path/to/devin-pstack
+```
+
 Then once, in a session:
 
 ```text
 /setup-pstack
 ```
 
-`/setup-pstack` detects which Devin agent modes your account has and writes your role→mode mapping to `~/.devin/rules/pstack-models.md`. After that, start work with `/poteto-mode`.
+`/setup-pstack` writes separate cloud and local execution mappings to `~/.devin/rules/pstack-models.md`: `cloud_modes` for Cloud agent modes and `local_profiles` for Desktop subagent profiles. After that, start work with `/poteto-mode`.
+
+Optional cloud control plane: connect the plugin's `devin-cloud` MCP server in Customize → MCPs with an org-scoped service user key. This unlocks cloud child sessions, durable automation, fleet, Devin Review, and cloud memory from Desktop. Do not write the key into the repository.
 
 ## Quick start
 
 | You say | What happens |
 |---|---|
 | `/poteto-mode ship this` | Runs the shipping playbook: draft-free PR, CI watch, review triage |
-| `/swarm refactor the auth layer` | Fans N parallel workers out, drains them, returns one report |
+| `/swarm refactor the auth layer` | Chooses local or cloud workers by capability, drains them, returns one report |
 | `/interrogate this design` | Multi-angle adversarial review before you commit to it |
 | `/deslop` | Strips agent slop (dead comments, hedged prose, churn) from the diff |
-| `/babysit PR 123` | Takes over the PR: conflicts → threads → CI, in that order |
+| `/babysit PR 123` | Uses live cloud ownership when available, or honest `local-interactive` `gh` polling |
 | `/ketchup` | Plain-words recap of what changed since you last looked |
 
 ## What's inside
@@ -88,7 +97,7 @@ Then once, in a session:
 | `interrogate` | Adversarial multi-angle review of a plan or diff |
 | `automate-me` | Turns your repeated instructions into a durable `-mode` skill |
 | `poteto-help` | Guide to picking the right skill, playbook, or principle |
-| `setup-pstack` | One-time role→agent-mode mapping |
+| `setup-pstack` | One-time cloud mode and local subagent profile mapping |
 
 Playbooks live under `skills/poteto-mode/playbooks/`: `shipping`, `babysit`, `autopilot-full`, `opening-a-pr`, `bug-fix`, `fleet`, `autonomous-run`, and more.
 </details>
@@ -123,7 +132,7 @@ Playbooks live under `skills/poteto-mode/playbooks/`: `shipping`, `babysit`, `au
 | `why` | Design rationale, regressions, postmortems |
 | `architect` | Sketch types/signatures/structure before code |
 | `figure-it-out` | Design an auditable playbook for work with no narrower fit |
-| `recall` | Reconstruct working context from session history (via `devin_session_*` tools) |
+| `recall` | Reconstruct working context from local Desktop history, cloud history, or both |
 | `reflect` | Mine the transcript for durable learnings; route each to a concrete edit |
 | `teach` | Explain a body of work so a person actually understands it |
 | `bro` | Restate the last message in plain human language |
@@ -141,7 +150,7 @@ Playbooks live under `skills/poteto-mode/playbooks/`: `shipping`, `babysit`, `au
 Each is a skill that fires at the moment its judgment applies — e.g. `laziness-protocol` when you're tempted to add abstraction, `explain-the-number` before trusting any measurement.
 </details>
 
-**Agents** — briefs for embedding in child-session prompts: `agents/poteto-agent.md`, `agents/comment-sicko.md`.
+**Agents** — local custom subagent profiles and cloud prompt briefs: `agents/poteto-agent.md`, `agents/comment-sicko.md`.
 
 **Automations** — `automations/benny/`: a Slack bug-triage + reproduce-and-fix pack ported to `devin_automation_manage`, with its own 3 skills (`setup-benny`, `triage-issue-reports`, `reproduce-and-fix-issues`). Copy the pack into a target repo to use it.
 
@@ -150,20 +159,27 @@ Each is a skill that fires at the moment its judgment applies — e.g. `laziness
 | Doc | Contents |
 |---|---|
 | [`docs/guide/01-setup.md`](docs/guide/01-setup.md) … `10-recipes-and-pitfalls.md` | Ten walkthroughs: setup → poteto-mode → understand → design → build → verify → overnight runs → principles → customization → recipes |
-| [`docs/harness/devin.md`](docs/harness/devin.md) | Full Cursor→Devin adaptation table + where Devin exceeds Cursor |
+| [`docs/harness/devin.md`](docs/harness/devin.md) | Lane model, Cursor→Devin mapping, and cloud/local boundaries |
+| [`docs/harness/local.md`](docs/harness/local.md) | Desktop setup, probes, permissions, MCP connection, and troubleshooting |
 | [`docs/harness/other-harnesses.md`](docs/harness/other-harnesses.md) | Notes for running these ideas on other agents |
 
 ## Honest status
 
-- ✅ All 64 `SKILL.md` files pass frontmatter validation; zero broken internal links.
-- ✅ Every Cursor-specific mechanism (Task sub-agents, `/loop`, `/automate`, cloud agent, Custom Mode, `.cursor/` paths, transcript globbing, `origin pr`) has been replaced with a real Devin mechanism — audited file-by-file.
-- ⚠️ **End-to-end install** (skill discovery after `install the plugin`) is verified to file-structure validity; one real install pass on your machine is the last check — report anything missing as an issue.
-- ⚠️ The `benny` automation pack is documented and ported but hasn't run a live Slack trigger yet.
+- ✅ Plugin manifests, skill frontmatter, agent frontmatter, internal markdown links, execution-router data, and cloud-reference routing are validated by `scripts/validate_plugin.py`.
+- ✅ Unit tests cover the execution router and local session memory adapter. CI runs them on every push and pull request.
+- ✅ The local session adapter was smoke-tested against a real Desktop `sessions.db` schema and stayed inside the requested workspace.
+- ⚠️ The OAuth/API-key connect flow for `devin-cloud` still needs a live Desktop Connect-sheet verification with a real org-scoped service user key.
+- ⚠️ Background subagent permission behavior is documented from Devin docs but still needs a live foreground/background matrix on each installation.
+- ⚠️ The `benny` automation pack is documented and lane-gated but has not run a live Slack trigger yet.
 
 ## Repository layout
 
 ```text
-plugin.json                 # Devin plugin manifest (agent-plugins.org schema)
+.devin-plugin/plugin.json   # Native Devin plugin manifest
+plugin.json                 # Agent Plugins compatibility manifest
+.mcp.json                   # Optional devin-cloud MCP declaration
+scripts/                    # Probes, validator, router, local session adapter
+tests/                      # stdlib unit tests
 .cursor-plugin/             # Upstream pstack manifest, kept for provenance
 skills/                     # 61 core skills (poteto-mode, swarm, principles, ...)
   poteto-mode/playbooks/    # shipping, babysit, autopilot, fleet, ...
@@ -180,7 +196,7 @@ assets/logo.png             # otter eating a sweet potato
 
 **Will it track upstream?** pstack is Lauren's living skill set — upstream changes don't flow automatically. File an issue (or PR) with the upstream diff you want pulled in.
 
-**Does it work in Devin on the web/CLI or only Desktop?** The plugin is a directory Devin loads; it works anywhere Devin sessions run, though the workflow assumes the full Devin tool surface (git tools, session tools, review).
+**Does it work in Devin on the web/CLI or only Desktop?** It works across Cloud, Desktop, and CLI, but not every capability exists everywhere. Cloud sessions use cloud-native tools. Desktop local sessions use local subagents for same-machine work and can use the optional `devin-cloud` MCP server for cloud capabilities. When neither lane satisfies a requirement, skills are designed to block explicitly instead of emulating cloud behavior.
 
 ## Contributing
 
