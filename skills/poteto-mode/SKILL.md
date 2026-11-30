@@ -82,25 +82,38 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 ## Subagents
 
-**A pstack subagent is a Devin child session spawned with `devin_session_create`.** Each child gets its own VM, its own checkout, and its own context — true isolation, not a shared workspace, so **separate-before-serializing-shared-state** holds at the platform level. For a helper that must share this machine's checkout or processes, use `run_subagent` instead and say so. The chat that receives `/poteto-mode` runs the playbook itself; routed workflow skills (`interrogate`, `swarm`) set their own child shape. Respect it.
+**Choose the execution lane before spawning anything.** Read `references/execution-router.md` from this skill's folder. A pstack worker is not always a Devin child session. It runs in one of four lanes: `cloud-native`, `cloud-via-mcp`, `local-subagent`, or `blocked`.
 
-**Defaults for every child.** `notify_on_response: true` so you are woken on completion, `title` naming the role, file pointers not inlined context, and an explicit `devin_mode` per role — batch-level, never inside a session spec. Spawn the whole batch in one `devin_session_create` call. For five or more judgment units or a staged pipeline, prefer a dynamic workflow (`run_workflow`; invoke the `dynamic-workflows` skill first) — deterministic orchestration with resume that has no equivalent in other harnesses. `/setup-pstack` writes `~/.devin/rules/pstack-models.md`, whose per-role lines override the defaults below and the role modes in the routed skills (`arena`, `swarm`, `interrogate`). A role with no line keeps its default. A line of `inherit-parent` or `auto` runs the role on the parent's agent mode, so omit `devin_mode`. Each code playbook reads its own line (`feature, refactoring`, `bug-fix`, `perf-issue`, or `hillclimb`), prose and judgment read `judgment and prose`, and trivial mechanical edits read `swarm workers`. If the rule has no `# defaults: 3` line, an older setup wrote it. Keep honoring its lines, and tell the user once per session to rerun `/setup-pstack`.
+**cloud-native.** When direct cloud orchestration tools are available, a pstack subagent is a Devin child session spawned with `devin_session_create`. Each child gets its own VM, checkout, and context. Use `notify_on_response: true`, a role title, file pointers rather than inlined context, and an explicit `devin_mode` per role. Spawn a batch in one call when the lane supports it. For five or more judgment units or a staged pipeline, prefer a dynamic workflow (`run_workflow`; invoke the `dynamic-workflows` skill first).
+
+**cloud-via-mcp.** In a local Desktop session with the `devin-cloud` MCP server connected, cloud children are real Devin Cloud sessions created through that server's session tools. Use this lane when the contract needs VM isolation, cross-platform execution, durability, cloud memory, automations, Devin Review, or a large crash-resumable fan-out. The same cloud child rules apply, including `devin_mode`, but the tools are MCP tools rather than bare local built-ins.
+
+**local-subagent.** In a local Desktop session without cloud control, use `run_subagent` for same-machine exploration, edits, verification, UI control, and small parallel fan-out. `devin_mode` is invalid there. Use the profile named by the `local_profiles` mapping in `~/.devin/rules/pstack-models.md`; if none exists, use `devin-pstack:poteto-agent` for write-capable pstack delegates and `subagent_explore` for read-only research. Foreground is the safe default for writers. Use background only when the required tools are already approved or preflighted. Large fan-out is not automatically parity: without a cloud lane, keep it small and deliberate or block the parts that need workflow resume, VM isolation, or cross-platform coverage.
+
+**blocked.** If the task contract needs a missing lane, stop before side effects and use the blocked contract in the execution router. Do not emulate durable cloud behavior with a fragile local loop.
+
+**Configuration.** `/setup-pstack` writes `~/.devin/rules/pstack-models.md` with two sections. `cloud_modes` holds Devin agent modes for cloud lanes. `local_profiles` holds local subagent profiles for `run_subagent`. A legacy file with top-level role lines is still honored as cloud mode configuration, but tell the user once per session to rerun `/setup-pstack`. `inherit-parent` or `auto` in `cloud_modes` means omit `devin_mode`. In `local_profiles` it means `subagent_general`. Cloud modes and local model ids are not interchangeable.
+
+Cloud defaults:
 
 - Code, prose, and judgment: `ultra`.
 - Trivial mechanical edits: `normal`.
 - Diverse review and design panels: one runner each on `ultra`, `fusion`, and `fast-ultra`.
+- Verification: the `swarm workers` mode, `normal` by default.
 
-**The `lite` mode is an exception.** It runs only for trivial mechanical edits or when the user named it for this task. Judgment work never runs on `lite`.
+The `lite` cloud mode is an exception. It runs only for trivial mechanical edits or when the user named it for this task. Judgment work never runs on `lite`.
 
-**Match the mode to the job.** Start from the role's line or default and move on the ladder `ultra` > `fusion` > `normal` > `fast` > `fast-ultra` > `lite`: raise one step, up to `ultra`, for the hardest or subtlest work, lower one step for judgment, and two or more for routine work. Panel seats keep their listed mode. Verification always runs on the `swarm workers` mode, `normal` by default. Devin does not expose raw model slugs or vendor choice; modes are the unit. If `devin_session_create` rejects a mode (its 400 lists the modes available to the user), never pass it again — fall back to the role's line or default, then `normal`, then omit `devin_mode` to inherit the parent. Say so.
+**Match execution cost to the job.** In cloud lanes, move on the ladder `ultra` > `fusion` > `normal` > `fast` > `fast-ultra` > `lite`: raise one step, up to `ultra`, for the hardest or subtlest work, lower one step for judgment, and two or more for routine work. If cloud session creation rejects a mode, never pass it again. Fall back to the role's line or default, then `normal`, then omit `devin_mode` to inherit the parent. Say so. In the local lane, do not invent model names. Use the configured profile or the default subagent model.
 
-**Cross-platform runs are a Devin edge.** A child can target another machine type with `platform` (e.g. `windows`) or an outpost pool — use it when the task is platform-sensitive, and in the `fleet` playbook for deliberate multi-platform verification.
+**Cross-platform runs are a cloud capability.** A cloud child can target another machine type or an outpost pool. Use it when the task is platform-sensitive, and in the `fleet` playbook for deliberate multi-platform verification. Without `cloud-native` or `cloud-via-mcp`, fleet is blocked.
 
-**Kickoff content.** Every brief stands alone: goal, scope, repo (`repos`), output location, how to verify, what to report. A `poteto-agent` brief opens with `Read <path>/worker.md before anything else.` (see Non-negotiables) and this skill's absolute path.
+**Isolation.** Cloud children already have separate VMs and checkouts. Local writers never share one checkout. Give each writer a git worktree, a private output directory, or a read-only brief. Instructions alone are not isolation.
 
-You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt on a different agent mode.
+**Kickoff content.** Every brief stands alone: goal, scope, repo, output location, lane, verification method, and result contract. A `poteto-agent` brief opens with `Read <path>/worker.md before anything else.` (see Non-negotiables) and this skill's absolute path.
 
-**Fresh subagents by default.** Give a fix round, a follow-up, a retry, or the next queue item to a fresh child session with the original brief, every later directive, and the prior child's report and branch. Resume an existing child (`devin_session_interact` message) only when the work needs state that lives in it and is costly to move: its checkout, its uncommitted changes, or a process it still runs.
+You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt in a different cloud mode, local profile, or lane when the cost is justified.
+
+**Fresh subagents by default.** Give a fix round, a follow-up, a retry, or the next queue item to a fresh worker with the original brief, every later directive, and the prior worker's report and branch. Resume an existing worker only when the work needs state that lives in it and is costly to move: its checkout, its uncommitted changes, or a process it still runs. Local resumed subagents run in the foreground.
 
 ## Writing the reply
 

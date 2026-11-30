@@ -9,12 +9,20 @@ Explore the codebase to answer "how does X work?" questions.
 
 If the scope is ambiguous, state your interpretation and explore. The user can redirect.
 
-## 1. Explain
+## 1. Choose lane
 
-Spawn one child session (`devin_session_create`, `notify_on_response: true`) instructed to explore and explain in one pass without editing files. Give it the user's question and this brief:
+Read the execution router at `skills/poteto-mode/references/execution-router.md`. This is read-only same-machine research by default, so the `local-subagent` lane is preferred when `run_subagent` is available. Use `subagent_explore` or the configured `research` profile.
+
+Use `cloud-native` or `cloud-via-mcp` when the user explicitly wants an isolated cloud reader, when the repository is not available locally, or when local subagents are disabled. In cloud lanes the reader is a cloud child session. In cloud-native sessions that means direct `devin_session_create` with `notify_on_response: true`. In `cloud-via-mcp` it means session creation through the connected `devin-cloud` MCP server.
+
+If no lane is available, answer directly in the parent session for small scopes or use the blocked contract for large scopes.
+
+## 2. Explain
+
+Give the worker the user's question and this brief:
 
 > You are writing an architectural explanation for a senior engineer. Explore the codebase and write an explanation that a senior engineer unfamiliar with this area could read and walk away with a solid mental model. They should understand the architecture well enough to start working in it confidently. You have read-only access to the codebase.
 
-## 2. Present
+## 3. Present
 
-Present the subagent's output. Light edits for clarity or context from the conversation are fine. Do not substantially rewrite it.
+Present the worker's output. Light edits for clarity or context from the conversation are fine. Do not substantially rewrite it. Name the lane used when it affects reproducibility or cost.
