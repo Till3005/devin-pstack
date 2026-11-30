@@ -11,7 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CLOUD_TOOLS = [
     'devin_session_create', 'devin_session_interact', 'devin_session_events', 'devin_session_search',
-    'devin_automation_manage', 'devin_reminder_manage', 'devin_review_manage', 'run_workflow',
+    'devin_automation_manage', 'devin_reminder_manage', 'devin_review_manage', 'devin_session_gather',
+    'devin_schedule_manage', 'devin_playbook_manage', 'devin_knowledge_manage', 'run_workflow',
     'git_take_over_pr', 'git_pr_checks', 'git_stack', 'git_view_pr',
 ]
 LANE_TOKENS = ['cloud-native', 'cloud-via-mcp', 'local-subagent', 'cloud lane', 'blocked lane']

@@ -1,0 +1,68 @@
+schema_version: 1
+lanes:
+  cloud-native:
+    surface: cloud
+    tools: direct
+    supports:
+      - vm-isolation
+      - cross-platform
+      - cloud-agent-modes
+      - durable
+      - automations
+      - review
+      - live-pr-takeover
+      - cloud-history
+      - parallel-fanout
+      - inspect-events
+  cloud-via-mcp:
+    surface: desktop-local
+    server: devin-cloud
+    supports:
+      - vm-isolation
+      - cross-platform
+      - cloud-agent-modes
+      - durable
+      - automations
+      - review
+      - live-pr-takeover
+      - cloud-history
+      - parallel-fanout
+      - inspect-events
+  local-subagent:
+    surface: desktop-local
+    tool: run_subagent
+    supports:
+      - same-machine
+      - local-ui
+      - low-cost
+      - parallel-fanout
+      - write-files
+      - interactive-pr
+      - local-history
+  blocked:
+    side_effects: forbidden
+cloud_only_requirements:
+  - vm-isolation
+  - cross-platform
+  - cloud-agent-modes
+  - durable
+  - automations
+  - review
+  - live-pr-takeover
+  - cloud-history
+local_only_requirements:
+  - same-machine
+  - local-ui
+selection_order:
+  - cloud-native
+  - cloud-via-mcp
+  - local-subagent
+  - blocked
+blocked_contract:
+  prefix: BLOCKED
+  required_fields:
+    - capability
+    - required_lane
+    - missing
+    - side_effect_statement
+    - next_unlock

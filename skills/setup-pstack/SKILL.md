@@ -1,76 +1,177 @@
 ---
 name: setup-pstack
-description: Configure which Devin agent modes pstack uses per role. Detects the modes available to you and writes an always-applied rule that overrides the skill defaults. Use for /setup-pstack, "configure pstack models", "pstack budget", or changing pstack's mode choices.
+description: Configure how pstack chooses cloud agent modes, local subagent profiles, and permission posture across Devin Cloud and Devin Desktop. Use for /setup-pstack, "configure pstack models", "pstack budget", or changing pstack execution choices.
 ---
 
 # Setup pstack
 
-Write `~/.devin/rules/pstack-models.md`, an always-applied rule that sets pstack's agent mode per role.
+Write `~/.devin/rules/pstack-models.md`, an always-on rule that sets pstack execution choices per role. Cloud values are Devin agent modes. Local values are subagent profiles, not raw model slugs. These are different domains.
+
+Read `skills/poteto-mode/references/execution-router.md` before changing execution behavior. Every lane decision uses `cloud-native`, `cloud-via-mcp`, `local-subagent`, or `blocked` language.
 
 ## Steps
 
-### 1. Detect available modes
+### 1. Probe the runtime
 
-Enumerate the agent modes you can pass as `devin_mode` to `devin_session_create` in this session. The picker offers: `normal`, `fast`, `fusion`, `lite`, `ultra`, `fast-ultra`. Enterprise policy may remove some; a rejected `devin_mode` produces a 400 that lists the modes actually available. If you cannot detect the available set, offer the full list and let the user drop any they lack. Never write a mode the user does not have. The aliases `inherit-parent` and `auto` are always valid even though they are not modes.
+Classify the current session before asking questions.
 
-Devin does not expose raw model slugs or vendor choice. Agent modes are the unit of capability and cost; treat them as pstack's "models".
+1. `cloud-native`: direct cloud orchestration tools are available.
+2. `cloud-via-mcp`: the `devin-cloud` MCP server is connected in a local session.
+3. `local-subagent`: `run_subagent` is available in a local session.
+4. `blocked`: neither cloud control nor local subagents are available.
 
-### 2. Load current state
+Also probe, without printing secrets:
 
-The default role-to-mode mapping is the rule shape shown in step 5 below. If `~/.devin/rules/pstack-models.md` already exists, read it and treat its `# budget` line and its role values as the current choices. Otherwise start from those defaults. A line whose role is not in step 5, such as `hardest tasks`, `architect runners`, `reflect tooling`, or `why investigators`, is from a retired role. Drop it.
+- Whether the `devin-cloud` MCP server is connected.
+- Whether local subagents are enabled.
+- Whether `devin` is on `PATH` or at the Desktop app bundled path.
+- Whether `devin auth status` is authenticated in the shell. Treat this as shell CLI state, not proof of Desktop auth state.
+- Whether `devin models list --format json` returns local models. If it fails, use the default subagent model policy rather than inventing model names.
 
-A value that is a raw model slug (anything matching `claude-*`, `gemini-*`, `gpt-*`, `grok-*`, or containing a `-high`/`-xhigh`/`-medium`/`-low` token) comes from a Cursor-era rule. Map it by effort before step 3: `xhigh` → `ultra`, `high` → `normal`, `medium` → `fast`, `low` or unmapped → `lite`. In a panel role, each slug maps independently. Tell the user which values you migrated.
+When the plugin checkout is available, `python3 scripts/probe_devin_local.py --json` is the preferred probe. Otherwise inspect the live tool surface directly.
 
-Every other value is the user's choice and stays, including every `inherit-parent` or `auto` value.
+### 2. Load and migrate current state
 
-### 3. Budget, map, and confirm
+The current rule is `~/.devin/rules/pstack-models.md`. If it exists, read it before writing anything.
 
-**(a) Ask for a budget.** Prefer the structured question tool (`user_question` options) over free text. Offer these three options with these exact labels, and name the current budget when the rule records one. With no rule, say that `large` matches the skill defaults.
+Accepted current shape:
+
+```yaml
+cloud_modes:
+  feature, refactoring: ultra
+local_profiles:
+  swarm workers: devin-pstack:poteto-agent
+```
+
+Migration rules:
+
+- A file with top-level role lines such as `feature, refactoring: ultra` is format version 3 or older. Move those values under `cloud_modes` and preserve them.
+- Retired roles such as `hardest tasks`, `architect runners`, `reflect tooling`, and `why investigators` are dropped.
+- Raw Cursor-era effort slugs in cloud values map by effort: `xhigh` → `ultra`, `high` → `normal`, `medium` → `fast`, `low` or unmapped → `lite`.
+- Raw model slugs are not valid local profile names. Do not copy them into `local_profiles`.
+- `inherit-parent` and `auto` remain valid cloud aliases. In local configuration they mean `subagent_general`, because that profile follows the parent model.
+
+Tell the user which lines you migrated or dropped.
+
+### 3. Choose cloud role modes
+
+Use the existing budget flow for cloud lanes.
+
+Offer these exact budget labels, preferring the structured question tool:
 
 - `large — ultra default`
 - `medium — normal default`
 - `small — fast default`
 
-**(b) Apply it.** Build the working table from the skill defaults, and on a re-run keep any role you changed by mode, list, or alias (`inherit-parent`, `auto`). Each role has a target mode, which is its default's mode moved by the budget on the ladder `ultra` > `fusion` > `normal` > `fast` > `fast-ultra` > `lite`. `large` keeps it, `medium` lowers it one step, and `small` lowers it two steps. Most defaults are `ultra`, and each budget label names where those land. `inherit-parent` and `auto` do not change. So `medium` turns `ultra` into `normal`, and `small` turns `ultra` into `fast` and `normal` into `fast-ultra`. If a resulting mode is unavailable to the user, use the available mode closest below it, else mark the role as needing a choice.
+Apply the budget on the cloud ladder `ultra` > `fusion` > `normal` > `fast` > `fast-ultra` > `lite`. `large` keeps the default, `medium` lowers one step, and `small` lowers two steps.
 
-**(c) Show the roles and confirm.** Show every role with its mode, marking any unavailable mode as needing a choice. Also list each line step 2 dropped or migrated. Ask whether to accept as-is or change specific roles, offering the detected modes plus `inherit-parent` and `auto` (both mean: this role runs on the parent's agent mode) as the options. Prefer the structured question tool (`user_question` options) over free text. For panel roles (arena runners, interrogate reviewers) the value is a list, and one child session runs per entry, alias entries included, so the list length sets the panel size. `arena cross-judge pool` is also a list, but Arena runs one judge. It tries entries in list order, preferring a mode different from the parent's — order it by preference. An `inherit-parent` or `auto` value never judges. `swarm workers` is the default mode for every worker unless a race or comparison assigns another mode per arm.
+Defaults:
 
-### 4. Validate
-
-Every real mode written must be in the detected set. `inherit-parent` and `auto` always pass. If a chosen mode is not available, stop and ask again.
-
-### 5. Write the rule
-
-Write `~/.devin/rules/pstack-models.md` with `alwaysApply: true`, the `# defaults: 3` line, a `# budget` line with the chosen label and the mode that label names, and one line per role, using the same labels poteto-mode uses. Overwrite the whole file so re-runs stay idempotent. Shape:
-
+```yaml
+cloud_modes:
+  feature, refactoring: ultra
+  bug-fix: ultra
+  perf-issue: ultra
+  hillclimb: ultra
+  judgment and prose: ultra
+  arena runners: ultra, fusion, fast-ultra
+  arena cross-judge pool: fusion, normal
+  swarm workers: normal
+  interrogate reviewers: ultra, fusion, fast-ultra
 ```
+
+Validate every real cloud mode before writing it. In a `cloud-native` session use the available direct evidence you have, including a `devin_session_create` 400 that lists allowed modes. In a local session without cloud evidence, offer the documented set and let the user remove unavailable modes. Never write a mode the user rejects. `inherit-parent` and `auto` are always valid aliases and mean omit `devin_mode` for cloud children.
+
+### 4. Choose local role profiles
+
+Local execution uses profiles because `run_subagent` takes a profile, not a model or `devin_mode`.
+
+Defaults:
+
+```yaml
+local_profiles:
+  research: subagent_explore
+  workers: devin-pstack:poteto-agent
+  verification: devin-pstack:poteto-agent
+  swarm workers: devin-pstack:poteto-agent
+  judgment and prose: devin-pstack:poteto-agent
+```
+
+Meanings:
+
+- `subagent_explore` is read-only research on the default subagent model.
+- `devin-pstack:poteto-agent` is the plugin's write-capable pstack delegate.
+- `subagent_general` follows the parent's model and can cost as much as another parent session. Use it only when the user chooses parent-model parity.
+
+If the user wants pinned local models and detection proves the model ids or aliases, generate user-level profiles under `~/.config/devin/agents/` with distinct names such as `pstack-worker-opus.md` or `pstack-worker-swe.md`. Each profile needs only `name`, `description`, `model`, and the system prompt. Do not pin a model that detection did not find or the user did not confirm. Do not overwrite a user file without showing the diff.
+
+If local models cannot be detected, write the default profile mapping above and record `local_model_policy: default-subagent-model`. This is a safe configuration, not a failure.
+
+### 5. Choose permission posture
+
+Background local subagents cannot prompt for new permission. Unapproved tools are denied. Offer three choices:
+
+1. `foreground-first` — safest default. Write-capable workers start in the foreground.
+2. `preflight-then-background` — the parent first runs or requests the small command set workers need, then backgrounds them.
+3. `explicit-rules` — the user writes exact permission rules in Devin settings. Do not write broad bypass rules for them.
+
+Never enable Bypass as part of setup. A background worker that fails on permissions may be resumed once in the foreground. A second failure is blocked.
+
+### 6. Write the rule
+
+Write `~/.devin/rules/pstack-models.md` atomically enough for a config file: build the full contents, show or summarize them, then overwrite the file. Use Devin-native rule frontmatter. Shape:
+
+```markdown
 ---
-description: pstack per-role agent-mode choices (overrides skill defaults)
-alwaysApply: true
+description: pstack per-role execution choices for cloud modes and local subagent profiles
+trigger: always_on
 ---
-# pstack agent-mode configuration. One line per role. Delete a line to fall back to the skill default.
-# `inherit-parent` or `auto` as a value: the role inherits the parent's agent mode (omit `devin_mode`). Alias entries in a panel list still count toward its fan-out.
-# defaults: 3
+# pstack execution configuration
+
+Cloud values are Devin agent modes. Local values are subagent profiles. `inherit-parent` or `auto` in `cloud_modes` means omit `devin_mode`. In `local_profiles` it means `subagent_general`.
+
+# defaults: 4
 # budget: large (ultra)
-feature, refactoring: ultra
-bug-fix: ultra
-perf-issue: ultra
-hillclimb: ultra
-judgment and prose: ultra
-arena runners: ultra, fusion, fast-ultra
-arena cross-judge pool: fusion, normal
-swarm workers: normal
-interrogate reviewers: ultra, fusion, fast-ultra
+# local_model_policy: default-subagent-model
+# permission_posture: foreground-first
+
+cloud_modes:
+  feature, refactoring: ultra
+  bug-fix: ultra
+  perf-issue: ultra
+  hillclimb: ultra
+  judgment and prose: ultra
+  arena runners: ultra, fusion, fast-ultra
+  arena cross-judge pool: fusion, normal
+  swarm workers: normal
+  interrogate reviewers: ultra, fusion, fast-ultra
+
+local_profiles:
+  research: subagent_explore
+  workers: devin-pstack:poteto-agent
+  verification: devin-pstack:poteto-agent
+  swarm workers: devin-pstack:poteto-agent
+  judgment and prose: devin-pstack:poteto-agent
 ```
 
-### 6. Confirm
+Preserve user overrides on reruns unless the user asks for a reset.
 
-Tell the user the rule was written and that it applies to new sessions. Re-running this skill updates it.
+### 7. Confirm the lanes
 
-### 7. Offer a verification skill (optional)
+Report four lines:
 
-Check whether the project has a way to drive the real app for proof (a `verify-*` skill, or an existing harness). If not, offer once: "want a project-local verification skill, so agents can drive the app the way a user does and prove changes work? I can generate one with /create-verification-skill." On yes, invoke `/create-verification-skill` (resolves wherever pstack is installed: workspace, user, or plugin). On no, move on without pushing.
+- Cloud lane: configured modes, or `unavailable in this session`.
+- MCP lane: `connected`, `declared but not connected`, or `absent`.
+- Local lane: profile mapping and permission posture.
+- Blocked capabilities: anything that still requires `cloud-via-mcp`, such as fleet, durable autopilot, automations, or Devin Review, when the MCP server is absent.
 
-### 8. Offer a formal verification skill (optional)
+Do not claim the devin-cloud lane works until a connected server or live tool list proves it.
 
-Check whether the project already has a formal verification skill (a project skill that runs a model checker, a proof, or another verifier against the code). If not, offer once: "want a formal verification skill, so agents can prove a key property of your code holds in every case in scope, not only the cases tests reach? I can generate one with /create-formal-verification-skill." On yes, invoke `/create-formal-verification-skill` (resolves wherever pstack is installed: workspace, user, or plugin). On no, move on without pushing.
+### 8. Offer verification skills
+
+Keep the existing optional offers:
+
+1. If the project has no way to drive the real app for proof, offer `/create-verification-skill` once.
+2. If the project has no formal verification skill, offer `/create-formal-verification-skill` once.
+
+Do not push either offer after a no.
