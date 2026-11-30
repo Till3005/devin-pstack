@@ -32,7 +32,7 @@ Walk through what each line buys you:
 - "done means..." turns the goal into checks every iteration can run.
 - "fresh worktree off `<base>`" keeps the run from colliding with anything else you have open.
 - "don't ask me before committing" pre-answers the permission the agent would otherwise block on.
-- reminders or scheduled automations are cloud wake mechanisms, not a pstack skill. The [Autonomous run playbook](../../skills/poteto-mode/playbooks/autonomous-run.md) uses them to re-check the finish condition on events or a heartbeat. Without `cloud-native` or `cloud-via-mcp`, do not expect the run to survive sleep, app restart, or laptop close.
+- reminders or scheduled automations are cloud wake mechanisms, not a pstack skill. The [Autonomous run playbook](../../skills/poteto-mode/playbooks/autonomous-run.md) uses them to re-check the finish condition on events or a heartbeat. Without `cloud-native` or `local-full`
 - The escape hatch lets it stop at a genuine dead end and write up why, which beats eight hours of creative goal reinterpretation.
 
 Because you'll review this work after stepping away, `/poteto-mode` routes it through [`/figure-it-out`](../../skills/figure-it-out/SKILL.md), which designs the run's phases before any code and wires in the decision log.
@@ -93,7 +93,7 @@ A whole program, such as a migration across many packages, has no playbook of it
 
 ## Run many projects in parallel
 
-A long-running Devin Cloud session (or a bot) gives one coordinator agent a persistent thread. The coordinator doesn't write code. It directs cloud child sessions, so the work continues when your laptop is closed. From Desktop, this durability requires the connected `devin-cloud` MCP lane. Start your prompts to the coordinator with `/poteto-mode`, and the subagents it spawns follow the playbooks. Each agent it starts reads [`worker.md`](../../skills/poteto-mode/worker.md) first, so workers hold to the kickoff's bar, decide reversible calls instead of asking you, and open PRs ready for review.
+A long-running Devin Cloud session (or a bot) gives one coordinator agent a persistent thread. The coordinator doesn't write code. It directs cloud child sessions, so the work continues when your laptop is closed. From Desktop, this durability requires the connected cloud MCP lane. Start your prompts to the coordinator with `/poteto-mode`, and the subagents it spawns follow the playbooks. Each agent it starts reads [`worker.md`](../../skills/poteto-mode/worker.md) first, so workers hold to the kickoff's bar, decide reversible calls instead of asking you, and open PRs ready for review.
 
 A few habits help:
 

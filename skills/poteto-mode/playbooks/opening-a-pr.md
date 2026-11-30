@@ -9,7 +9,7 @@ Title: `type(scope): subject`, naming a real symbol when one carries the change.
 Use the lane that owns the checkout:
 
 - In `cloud-native`, open ready PRs with the direct PR tools or `gh`, never as drafts. On GitHub, register a true patch series with `git_stack` `create` once each PR's base is the head of the PR below it.
-- In `cloud-via-mcp`, a cloud child can own cloud-specific stack registration. Do not pretend the local parent has direct `git_stack`; route that work through the cloud child.
-- In `local-subagent` or the local parent session, use `gh pr create` without `--draft`. Local `gh` is full parity for opening and updating PRs. It is not live takeover or automatic stack management.
+- In `cloud-native`, a cloud child can own cloud-specific stack registration. Do not pretend the local parent has direct `git_stack`; route that work through the cloud child.
+- In `local-full` or the local parent session, use `gh pr create` without `--draft`. Local `gh` is full parity for opening and updating PRs. It is not live takeover or automatic stack management.
 
 Opening a PR does not start a babysit.

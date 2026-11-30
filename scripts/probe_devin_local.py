@@ -222,6 +222,9 @@ def derive_capabilities(tool_surface: dict, sessions_db: dict, cli: dict) -> dic
             'subagents': ('enabled' if 'run_subagent' in tools else 'absent') if has_surface else 'unknown',
             'write_permissions': 'unknown',
             'isolation': 'worktree-available' if shutil.which('git') else 'unavailable',
+            'scheduler': 'available' if shutil.which('launchctl') or sys.platform.startswith('linux') else 'unavailable',
+            'docker': 'present' if shutil.which('docker') else 'absent',
+            'sandbox': 'available' if sys.platform == 'darwin' else 'unknown',
         },
         'memory': {
             'local_sessions_db': sessions_db.get('status', 'unknown'),

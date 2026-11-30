@@ -15,9 +15,9 @@ Use the caller's files or diff. Otherwise use the current diff against the base 
 
 ## Lane
 
-Read the execution router at `skills/poteto-mode/references/execution-router.md`. This is same-machine review of the current diff, so the `local-subagent` lane is preferred. Use the `devin-pstack:comment-sicko` profile when it is available. Do not pass `devin_mode` to a local subagent.
+Read the execution router at `skills/poteto-mode/references/execution-router.md`. This is same-machine review of the current diff, so the `local-full` lane is preferred. Use the `devin-pstack:comment-sicko` profile when it is available. Do not pass `devin_mode` to a local subagent.
 
-Use `cloud-native` or `cloud-via-mcp` when the diff is only available in a cloud checkout, when local subagents are disabled, or when the caller explicitly wants cloud isolation. In those lanes spawn a cloud child session whose prompt embeds the `comment-sicko` agent brief from this plugin's `agents/` directory. In a cloud-native session that child uses direct `devin_session_create`; in `cloud-via-mcp` it is created through the connected `devin-cloud` MCP server.
+Use `cloud-native` (or `local-full` with its local implementation) when the diff is only available in a cloud checkout, when local subagents are disabled, or when the caller explicitly wants cloud isolation. In those lanes spawn a cloud child session whose prompt embeds the `comment-sicko` agent brief from this plugin's `agents/` directory. In a cloud-native session that child uses direct `devin_session_create`; in `cloud-native` it is created through the owning lane.
 
 Pick each worker's reasoning level for the job per the Subagents section of the **poteto-mode** skill. Do not restate Comment Sicko's rules.
 

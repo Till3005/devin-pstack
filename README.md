@@ -27,7 +27,7 @@
 
 [pstack](https://github.com/cursor/plugins/tree/main/pstack) is Lauren Tan ([@poteto](https://github.com/poteto))'s public set of agent skills for Cursor — 64 skills encoding how she works: fan-out sub-agents, adversarial review, slop removal, "prove it works" verification, and a set of named engineering principles.
 
-**devin-pstack is not a find-and-replace port.** It routes the same skill entry points through four explicit execution lanes: `cloud-native` inside Devin Cloud, `cloud-via-mcp` when Desktop controls Cloud through the official Devin MCP server, `local-subagent` for same-machine Desktop work, and `blocked` when a required capability is missing. The goal is outcome parity for the user, not pretending a laptop is a cloud VM fleet.
+**devin-pstack is not a find-and-replace port.** In a Cloud session it uses cloud-native tools unchanged. On Devin Desktop it is a **full-local** system: subagent fan-out with worktree isolation, launchd-scheduled headless sessions for unattended and overnight runs, Docker/seatbelt isolation, gh-driven PR loops, and local session recall — with no cloud dependency. `blocked` is reserved for the two physical impossibilities: lid-closed execution and Windows platform coverage.
 
 ## Why run pstack on Devin?
 
@@ -36,12 +36,11 @@ Devin gives these skills capabilities they never had on Cursor:
 | Capability | devin-pstack on Devin | Upstream Cursor shape |
 |---|---|---|
 | Same-machine inner loop | `run_subagent` workers explore, edit, verify, and control local UI in Desktop | Shared workspace subagents |
-| Cloud isolation | Cloud child sessions get separate VMs and checkouts | Manual worktree management |
-| Desktop-to-cloud control | Optional `devin-cloud` MCP server creates and inspects real cloud sessions | No equivalent |
-| Cross-platform verification | `fleet` uses cloud platform lanes when a cloud lane is connected; otherwise it blocks honestly | Single-machine only |
-| PR watching | Cloud lanes support live ownership; local interactive babysit uses `gh` and says so | `watch-pr` polling scripts |
-| Review triage | Cloud lanes use Devin Review; local interactive review is manual through `gh` | Bugbot scraping heuristics |
-| Long-running work | Durable reminders, schedules, automations, and autopilot require a cloud lane | `/loop` timer prompts |
+| Isolation | Worktrees by default; seatbelt sandbox or Docker containers when stronger isolation is needed | Manual worktree management |
+| Cross-platform verification | `fleet` covers macOS native plus Linux lanes in Docker; Windows is a stated coverage gap | Single-machine only |
+| PR watching | Interactive `gh` loops in-session, or launchd-installed watchers that resume the session headlessly for unattended drive-to-merge | `watch-pr` polling scripts |
+| Review triage | `gh api` review comments plus local triage loop | Bugbot scraping heuristics |
+| Long-running work | launchd LaunchAgents running `caffeinate devin -r <session> -p` headlessly — real overnight autopilot while the Mac is awake | `/loop` timer prompts |
 | Local recall | Read-only Desktop session database adapter, schema-probed and workspace-scoped | Transcript globbing |
 
 See [`docs/harness/devin.md`](docs/harness/devin.md) for the full adaptation table.
@@ -70,7 +69,7 @@ Devin namespaces plugin slash commands as `/devin-pstack:<skill>`. The docs use 
 
 `/setup-pstack` writes separate cloud and local execution mappings to `~/.devin/rules/pstack-models.md`: `cloud_modes` for Cloud agent modes and `local_profiles` for Desktop subagent profiles. After that, start work with `/poteto-mode`.
 
-Optional cloud control plane: connect the plugin's `devin-cloud` MCP server in Customize → MCPs with an org-scoped service user key. This unlocks cloud child sessions, durable automation, fleet, Devin Review, and cloud memory from Desktop. Do not write the key into the repository.
+Unattended local runs need one-time CLI auth (`devin auth login`) — Desktop sign-in does not cover the headless CLI. Everything else is local out of the box.
 
 ## Quick start
 
@@ -170,7 +169,7 @@ Each is a skill that fires at the moment its judgment applies — e.g. `laziness
 - ✅ Plugin manifests, skill frontmatter, agent frontmatter, internal markdown links, execution-router data, and cloud-reference routing are validated by `scripts/validate_plugin.py`.
 - ✅ Unit tests cover the execution router and local session memory adapter. CI runs them on every push and pull request.
 - ✅ The local session adapter was smoke-tested against a real Desktop `sessions.db` schema and stayed inside the requested workspace.
-- ⚠️ The OAuth/API-key connect flow for `devin-cloud` still needs a live Desktop Connect-sheet verification with a real org-scoped service user key.
+- ⚠️ The launchd scheduler is implemented and probed but has not run a live overnight job yet; CLI auth is the activation prerequisite.
 - ⚠️ Background subagent permission behavior is documented from Devin docs but still needs a live foreground/background matrix on each installation.
 - ⚠️ The `benny` automation pack is documented and lane-gated but has not run a live Slack trigger yet.
 
@@ -179,7 +178,7 @@ Each is a skill that fires at the moment its judgment applies — e.g. `laziness
 ```text
 .devin-plugin/plugin.json   # Native Devin plugin manifest
 plugin.json                 # Agent Plugins compatibility manifest
-.mcp.json                   # Optional devin-cloud MCP declaration
+scripts/local_schedule.py     # launchd durability layer for unattended local runs
 scripts/                    # Probes, validator, router, local session adapter
 tests/                      # stdlib unit tests
 .cursor-plugin/             # Upstream pstack manifest, kept for provenance
@@ -198,7 +197,7 @@ assets/logo.png             # otter eating a sweet potato
 
 **Will it track upstream?** pstack is Lauren's living skill set — upstream changes don't flow automatically. File an issue (or PR) with the upstream diff you want pulled in.
 
-**Does it work in Devin on the web/CLI or only Desktop?** It works across Cloud, Desktop, and CLI, but not every capability exists everywhere. Cloud sessions use cloud-native tools. Desktop local sessions use local subagents for same-machine work and can use the optional `devin-cloud` MCP server for cloud capabilities. When neither lane satisfies a requirement, skills are designed to block explicitly instead of emulating cloud behavior.
+**Does it work in Devin on the web/CLI or only Desktop?** Yes. Cloud sessions use cloud-native tools unchanged. Desktop/CLI local sessions are fully self-contained: fan-out, unattended runs, PR watching, automations, isolation, and recall all run locally with no cloud dependency. The only blocked cases are physical: lid-closed execution and Windows platform coverage.
 
 ## Contributing
 

@@ -7,7 +7,7 @@ description: Configure how pstack chooses cloud agent modes, local subagent prof
 
 Write `~/.devin/rules/pstack-models.md`, an always-on rule that sets pstack execution choices per role. Cloud values are Devin agent modes. Local values are subagent profiles, not raw model slugs. These are different domains.
 
-Read `skills/poteto-mode/references/execution-router.md` before changing execution behavior. Every lane decision uses `cloud-native`, `cloud-via-mcp`, `local-subagent`, or `blocked` language.
+Read `skills/poteto-mode/references/execution-router.md` before changing execution behavior. Every lane decision uses `cloud-native`, `local-full`, or `blocked` language.
 
 ## Steps
 
@@ -16,13 +16,13 @@ Read `skills/poteto-mode/references/execution-router.md` before changing executi
 Classify the current session before asking questions.
 
 1. `cloud-native`: direct cloud orchestration tools are available.
-2. `cloud-via-mcp`: the `devin-cloud` MCP server is connected in a local session.
-3. `local-subagent`: `run_subagent` is available in a local session.
+2. `cloud-native`: the cloud control plane is connected in a local session.
+3. `local-full`: `run_subagent` is available in a local session.
 4. `blocked`: neither cloud control nor local subagents are available.
 
 Also probe, without printing secrets:
 
-- Whether the `devin-cloud` MCP server is connected.
+- Whether the cloud control plane is connected.
 - Whether local subagents are enabled.
 - Whether `devin` is on `PATH` or at the Desktop app bundled path.
 - Whether `devin auth status` is authenticated in the shell. Treat this as shell CLI state, not proof of Desktop auth state.
@@ -161,11 +161,10 @@ Preserve user overrides on reruns unless the user asks for a reset.
 Report four lines:
 
 - Cloud lane: configured modes, or `unavailable in this session`.
-- MCP lane: `connected`, `declared but not connected`, or `absent`.
 - Local lane: profile mapping and permission posture.
-- Blocked capabilities: anything that still requires `cloud-via-mcp`, such as fleet, durable autopilot, automations, or Devin Review, when the MCP server is absent.
+- Blocked capabilities: anything that still requires `cloud-native`, such as fleet, durable autopilot, automations, or Devin Review, when the MCP server is absent.
 
-Do not claim the devin-cloud lane works until a connected server or live tool list proves it.
+Local sessions have no cloud dependency. Report what the local lane provides and the two physical limits (lid-closed, Windows).
 
 ### 8. Offer verification skills
 

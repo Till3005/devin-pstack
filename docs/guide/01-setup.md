@@ -24,10 +24,10 @@ pstack uses different mechanisms in Cloud and Desktop local sessions:
 
 - Cloud lanes use Devin agent modes such as `ultra`, `fusion`, `normal`, `fast`, `fast-ultra`, and `lite`.
 - Desktop local subagents use profiles. `run_subagent` does not accept `devin_mode`.
-- Durable reminders, automations, cross-platform fleet verification, live PR ownership, and Devin Review require `cloud-native` or `cloud-via-mcp`.
+- Durable reminders, automations, cross-platform fleet verification, live PR ownership, and Devin Review require `cloud-native` or `local-full`
 - Same-machine exploration, edits, verification, local UI control, and local recall can run in the `local-subagent` lane.
 
-The optional `devin-cloud` MCP server connects Desktop to real Cloud sessions. Connect it in Customize → MCPs with an org-scoped service user key when you want those cloud capabilities from Desktop. Do not write the key into the repository.
+The optional `cloud control plane` connects Desktop to real Cloud sessions. Connect it in Customize → MCPs with an org-scoped service user key when you want those cloud capabilities from Desktop. Do not write the key into the repository.
 
 ## Configure execution
 

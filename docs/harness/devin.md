@@ -7,7 +7,7 @@ pstack was written for Cursor. devin-pstack keeps the user-facing skill names bu
 | Lane | Where it runs | What it means |
 | --- | --- | --- |
 | `cloud-native` | Inside a Devin Cloud session | Direct cloud session, workflow, automation, review, and git orchestration tools are available. |
-| `cloud-via-mcp` | Devin Desktop or CLI locally | The connected `devin-cloud` MCP server controls real Devin Cloud sessions and schedules. |
+| `local-full`
 | `local-subagent` | Devin Desktop or CLI locally | `run_subagent` performs same-machine exploration, edits, verification, and UI control. |
 | `blocked` | Any surface | A required capability is missing. The skill stops before side effects and names the unlock. |
 
@@ -38,7 +38,7 @@ The validator fails when shared fields drift.
 
 ## Optional Devin Cloud control plane
 
-The plugin declares an optional MCP server named `devin-cloud` in `.mcp.json`. It points at `https://mcp.devin.ai/mcp` and uses the placeholder `${DEVIN_PSTACK_SERVICE_USER_KEY}`.
+The plugin declares an optional MCP server named cloud in `.mcp.json`. It points at `https://mcp.devin.ai/mcp` and uses the placeholder `${DEVIN_PSTACK_SERVICE_USER_KEY}`.
 
 Connect it from Customize → MCPs with an org-scoped service user key. Do not write the key into the repository or plugin manifest. Org-scoped service user keys resolve the organization automatically. Personal access tokens and enterprise service user keys can require `X-Org-Id`; use a manual MCP configuration for those cases.
 
@@ -49,9 +49,9 @@ Without this server, local same-machine skills still work. Capabilities that nee
 | Cursor | Devin Cloud | Devin Desktop local |
 | --- | --- | --- |
 | Task subagent / `poteto-agent` | Cloud child session | `run_subagent` with `devin-pstack:poteto-agent` or a configured local profile |
-| Cloud subagent | Native cloud child session | Cloud child through `devin-cloud` MCP when connected |
+| Cloud subagent | Native cloud child session | Cloud child through cloud MCP when connected |
 | Same-machine helper | Not the default | `run_subagent` foreground or background |
-| `/in-cloud` prefix | Native | Use `cloud-via-mcp` when connected |
+| `/in-cloud` prefix | Native | Use `local-full`
 
 Local background subagents cannot request new permission. Use foreground for writers unless permissions were preflighted. Local writers need separate worktrees or private output directories.
 
@@ -91,7 +91,7 @@ The local adapter opens `~/.local/share/devin/cli/sessions.db` read-only, filter
 
 ## Durable work and automations
 
-`devin_reminder_manage`, `devin_automation_manage`, durable schedules, webhook automations, unattended autopilot, and laptop-closed continuation require `cloud-native` or `cloud-via-mcp`. A local open-session loop is not durable parity. If the user asked for durability and no cloud lane exists, the correct result is `blocked` before side effects.
+`devin_reminder_manage`, `devin_automation_manage`, durable schedules, webhook automations, unattended autopilot, and laptop-closed continuation require `cloud-native` or `local-full`
 
 ## Where Devin Cloud still exceeds local Desktop
 

@@ -20,7 +20,7 @@ Every candidate gets the same prompt, so the prompt is the contract.
 
 ## Phase B: Choose lane
 
-### cloud-native or cloud-via-mcp
+### cloud-native or cloud-native
 
 Prefer a cloud lane for non-trivial generation because it preserves independent checkouts and mode diversity.
 
@@ -30,7 +30,7 @@ Prefer a cloud lane for non-trivial generation because it preserves independent 
 - If cloud session creation rejects a mode, use the nearest available mode on `ultra` > `fusion` > `normal` > `fast` > `fast-ultra` > `lite` or drop the seat. Keep at least two runners and say what changed.
 - Repeat one mode when the work is generation-bound rather than judgment-sensitive.
 
-In a cloud-native session use direct `devin_session_create` batching. In a local Desktop session use the connected `devin-cloud` MCP server and treat the workers as real cloud sessions.
+In a cloud-native session use direct `devin_session_create` batching. In a local Desktop session use the owning lane and treat the workers as real cloud sessions.
 
 ### local-subagent
 

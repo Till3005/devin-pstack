@@ -11,7 +11,7 @@ The human enters setup by pointing Devin at the pack's `FOR_AGENTS.md`. The boot
 
 Benny needs external configuration and two live Devin automations.
 
-Automation creation and durable operation require `cloud-native` or `cloud-via-mcp`. In `cloud-native` use direct automation tools. In `cloud-via-mcp` use the connected `devin-cloud` MCP server's automation tools and let the resulting cloud automation own durable execution. Without either lane, copying and editing the pack can proceed locally, but creating, updating, enabling, or testing live automations is `blocked` before side effects.
+Automation creation and durable operation run in both lanes. In `cloud-native` use direct automation tools as before. In `local-full` the automations are launchd-triggered headless triage sessions: each trigger (schedule or webhook-received event) runs `devin -p` with the pack's triage or reproduce prompt in the target repo, installed through `scripts/local_schedule.py`. Slack webhook intake needs a small local listener or a scheduled Slack-polling pass; offer the polling pass first since it needs no exposed port. Probe CLI auth before arming anything.
 
 Do not create or update an automation until the user explicitly asks. Never put a secret value in plugin files, prompts, or committed configuration.
 
@@ -243,7 +243,7 @@ Ask the user to update each existing automation directly in its Automations edit
 
 ### Creation boundary
 
-Never call a direct automation backend service. The only finish path is `devin_automation_manage` `create`/`update` through `cloud-native` or `cloud-via-mcp`, which raises the approval card the user reviews before anything is saved.
+Never call a direct automation backend service. In `cloud-native` the finish path is `devin_automation_manage` `create`/`update`, which raises the approval card. In `local-full` the finish path is showing the user the exact `scripts/local_schedule.py install` commands and letting them confirm before anything is armed.
 
 Do not enable either automation until the thread-safety test passes after the editor save.
 

@@ -53,7 +53,7 @@ Raw artifacts are local working files under `.audit/`. They are ignored by git b
 ## Lane selection contract
 
 1. Use `cloud-native` inside a cloud session.
-2. Use `cloud-via-mcp` when the task needs cloud durability, VM isolation, cloud history, automations, Devin Review, or a platform matrix and the official Devin MCP server is connected.
+2. Use `local-full`
 3. Use `local-subagent` when the task is same-machine work and local subagents meet the contract.
 4. Use `blocked` before side effects when no lane meets the contract.
 

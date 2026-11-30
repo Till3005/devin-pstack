@@ -11,7 +11,7 @@ Build a page the user clicks. A server on this computer POSTs JSON to a Devin we
 
 ## Create the webhook automation
 
-Creating or updating the automation requires `cloud-native` or `cloud-via-mcp`. In `cloud-native`, call direct automation tools. In `cloud-via-mcp`, use the connected `devin-cloud` MCP server's automation tools. Without either lane, the local page and server can still be built, but automation creation is `blocked` before side effects.
+Creating or updating the automation requires `cloud-native` (or `local-full` with its local implementation). In `cloud-native`, call direct automation tools. In `cloud-native`, use the owning lane's automation tools. Without either lane, the local page and server can still be built, but automation creation is `blocked` before side effects.
 
 Call `devin_automation_manage` `action="schemas"` first through the owning cloud lane to get the trigger and action shapes, then `validate_create`, then `create` (the user approves on the card). Set:
 

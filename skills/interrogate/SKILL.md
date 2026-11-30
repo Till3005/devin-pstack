@@ -15,8 +15,8 @@ The scope is what the user names. Otherwise it is the branch diff from its merge
 
 Read the execution router at `skills/poteto-mode/references/execution-router.md` and arena's lane rules.
 
-- Prefer `cloud-native` or `cloud-via-mcp` when adversaries need isolated checkouts, uncommitted changes copied into independent environments, or diverse cloud modes.
-- Use `local-subagent` when the scope is present in the local checkout and same-machine verification is enough. Each adversary still gets its own worktree or private output directory.
+- Prefer `cloud-native` (or `local-full` with its local implementation) when adversaries need isolated checkouts, uncommitted changes copied into independent environments, or diverse cloud modes.
+- Use `local-full` when the scope is present in the local checkout and same-machine verification is enough. Each adversary still gets its own worktree or private output directory.
 - Use `blocked` when the review contract needs isolation or diversity that no available lane provides.
 
 Cloud lanes read `cloud_modes` and the `interrogate reviewers` line, default `ultra`, `fusion`, `fast-ultra`. The local lane reads `local_profiles`; reduced model diversity must be named.

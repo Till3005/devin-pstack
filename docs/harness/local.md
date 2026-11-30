@@ -14,7 +14,7 @@ python3 scripts/probe_devin_local.py --json
 python3 scripts/probe_devin_mcp.py --json
 ```
 
-If you know the exact in-session tool surface, pass it as a comma-separated `PSTACK_TOOL_SURFACE`. Generic MCP client tools do not prove the `devin-cloud` server is connected.
+If you know the exact in-session tool surface, pass it as a comma-separated `PSTACK_TOOL_SURFACE`. Generic MCP client tools do not prove the cloud server is connected.
 
 The local probe reports:
 
@@ -35,7 +35,7 @@ The install is linked to the folder. Edits apply to the next session. If the com
 
 ## Connect the optional cloud lane
 
-The plugin declares `devin-cloud` in `.mcp.json`:
+The plugin declares cloud in `.mcp.json`:
 
 - URL: `https://mcp.devin.ai/mcp`
 - credential placeholder: `${DEVIN_PSTACK_SERVICE_USER_KEY}`
@@ -104,10 +104,10 @@ By default the adapter matches sessions whose working directory is the requested
 | --- | --- | --- |
 | `devin` not found in shell | Desktop can still be installed; the binary is not on `PATH` | Probe the app-bundled binary or use Desktop directly |
 | CLI says not logged in | Shell CLI auth is missing | `devin auth login`; do not infer Desktop is logged out |
-| `devin-cloud` tools absent | MCP server not connected | Connect it in Customize → MCPs |
+| cloud tools absent | MCP server not connected | Connect it in Customize → MCPs |
 | Background worker denied a tool | Background workers cannot prompt | Resume once in foreground or preflight permissions |
-| Fleet blocked locally | Cross-platform verification needs cloud VMs | Connect `devin-cloud` or run in Cloud |
-| Autopilot blocked locally | Unattended durability needs Cloud | Connect `devin-cloud` or run in Cloud |
+| Fleet blocked locally | Cross-platform verification needs cloud VMs | Connect cloud or run in Cloud |
+| Autopilot blocked locally | Unattended durability needs Cloud | Connect cloud or run in Cloud |
 | Recall schema unknown | Desktop internal schema changed | Do not mine SQLite; use fallback sources |
 
 ## Validate the repository

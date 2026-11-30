@@ -44,7 +44,7 @@ Installing changes nothing until the user invokes a skill. Only `/setup-pstack` 
 
 If cost is the worry, say where the tokens go and how to spend fewer. pstack spends extra tokens on subagents, cloud child sessions, and review panels. Rerun `/setup-pstack` and pick a smaller budget or cheaper local profiles. In `cloud_modes`, a role set to `auto` or `inherit-parent` omits `devin_mode` and inherits the parent cloud session mode. In `local_profiles`, it maps to `subagent_general`, which follows the parent model and can cost like another parent session. A shorter panel list runs fewer workers, one for each entry. Save `/poteto-mode` for work that needs rigor.
 
-This is devin-pstack, a Devin-native port of Lauren Tan's pstack (Cursor plugin, MIT). It routes work through four lanes: `cloud-native` inside Devin Cloud, `cloud-via-mcp` when Desktop controls Devin Cloud through the official MCP server, `local-subagent` for same-machine Desktop work, and `blocked` when a required capability is missing. Cloud lanes provide child sessions, durable reminders, automations, live PR ownership, and Devin Review. The local lane provides `run_subagent` workers, local verification, and local session recall. The upstream Cursor version lives at `https://github.com/cursor/plugins/tree/main/pstack`; the [Devin adapter](../../docs/harness/devin.md) maps the names.
+This is devin-pstack, a Devin-native port of Lauren Tan's pstack (Cursor plugin, MIT). It routes work through four lanes: `cloud-native` inside Devin Cloud, `cloud-native` when Desktop controls Devin Cloud through the official MCP server, `local-full` for same-machine Desktop work, and `blocked` when a required capability is missing. Cloud lanes provide child sessions, durable reminders, automations, live PR ownership, and Devin Review. The local lane provides `run_subagent` workers, local verification, and local session recall. The upstream Cursor version lives at `https://github.com/cursor/plugins/tree/main/pstack`; the [Devin adapter](../../docs/harness/devin.md) maps the names.
 
 ## Start a task with `/poteto-mode`
 
@@ -112,7 +112,7 @@ Close calls:
 Not in pstack:
 
 - `/deslop`, `control-cli`, and `control-ui` ship in this plugin.
-- Durable `/loop` behavior requires a cloud lane: `devin_reminder_manage`/`devin_automation_manage` in `cloud-native`, or the equivalent `devin-cloud` MCP tools in `cloud-via-mcp`. Skills are authored as plain SKILL.md files.
+- Durable loop behavior runs locally: launchd heartbeats via `scripts/local_schedule.py` in `local-full`, or `devin_reminder_manage`/`devin_automation_manage` in `cloud-native`. Skills are authored as plain SKILL.md files.
 - pstack has no `/orchestrate` skill. If the slash menu shows `/orchestrate`, another plugin provides it.
 
 ## Playbooks and principles

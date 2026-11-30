@@ -11,9 +11,9 @@ If the scope is ambiguous, state your interpretation and explore. The user can r
 
 ## 1. Choose lane
 
-Read the execution router at `skills/poteto-mode/references/execution-router.md`. This is read-only same-machine research by default, so the `local-subagent` lane is preferred when `run_subagent` is available. Use `subagent_explore` or the configured `research` profile.
+Read the execution router at `skills/poteto-mode/references/execution-router.md`. This is read-only same-machine research by default, so the `local-full` lane is preferred when `run_subagent` is available. Use `subagent_explore` or the configured `research` profile.
 
-Use `cloud-native` or `cloud-via-mcp` when the user explicitly wants an isolated cloud reader, when the repository is not available locally, or when local subagents are disabled. In cloud lanes the reader is a cloud child session. In cloud-native sessions that means direct `devin_session_create` with `notify_on_response: true`. In `cloud-via-mcp` it means session creation through the connected `devin-cloud` MCP server.
+Use `cloud-native` (or `local-full` with its local implementation) when the user explicitly wants an isolated cloud reader, when the repository is not available locally, or when local subagents are disabled. In cloud lanes the reader is a cloud child session. In cloud-native sessions that means direct `devin_session_create` with `notify_on_response: true`. In `cloud-native` it means session creation through the owning lane.
 
 If no lane is available, answer directly in the parent session for small scopes or use the blocked contract for large scopes.
 

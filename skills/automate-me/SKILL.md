@@ -29,12 +29,12 @@ Choose history lanes before fanning out, per `skills/poteto-mode/references/exec
 
 - In Devin Desktop, mine local history through `<plugin-root>/scripts/local_sessions.py search`, scoped to this workspace and the requested time window.
 - In a `cloud-native` session, use direct `devin_session_search` filtered by the session owner's user id and `created_after`, scoped to this repo when the skill is project-bound.
-- In a `cloud-via-mcp` session, use the connected `devin-cloud` MCP server's session search and event tools.
+- In a `cloud-native` session, use the owning lane's session search and event tools.
 - Without a cloud lane, cloud history is unavailable. Without a schema-probed local adapter, local event-level history is unavailable. Say which evidence source is missing instead of treating it as empty.
 
 Do not mine sessions that belong to other users or other projects. That crosses privacy boundaries.
 
-Survey recent agent conversations within scope for recurring patterns. Run parallel workers across slices of history, usually the last 2-4 weeks split into three slices. Pick each worker's reasoning level for the job per the Subagents section of the **poteto-mode** skill. In the `local-subagent` lane use read-only profiles and export only the assigned session slices to private worker input. In cloud lanes each slice worker reads assigned sessions through the owning cloud lane. Each worker returns patterns with evidence pointers, using session ids rather than pasted transcripts. Default signals worth hunting:
+Survey recent agent conversations within scope for recurring patterns. Run parallel workers across slices of history, usually the last 2-4 weeks split into three slices. Pick each worker's reasoning level for the job per the Subagents section of the **poteto-mode** skill. In the `local-full` lane use read-only profiles and export only the assigned session slices to private worker input. In cloud lanes each slice worker reads assigned sessions through the owning cloud lane. Each worker returns patterns with evidence pointers, using session ids rather than pasted transcripts. Default signals worth hunting:
 
 - Response preferences (length, tone, format, "dumb it down" corrections)
 - Delegation habits (subagents, models, specialized workflows, parallelism)

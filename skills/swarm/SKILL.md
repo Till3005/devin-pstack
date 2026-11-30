@@ -33,9 +33,9 @@ Use direct cloud orchestration when the current session is already in Devin Clou
 - For one to four workers, use one `devin_session_create` batch with `notify_on_response: true` on every spec. For five or more workers, a race you may rerun, or any pipeline, invoke `dynamic-workflows` and use `run_workflow` so a crash resumes instead of respawning the swarm.
 - If cloud session creation rejects a mode, use the closest available mode below it on `ultra` > `fusion` > `normal` > `fast` > `fast-ultra` > `lite` and say so.
 
-### cloud-via-mcp
+### cloud-native
 
-Use the connected `devin-cloud` MCP server when the current session is local and the swarm needs cloud capabilities. The workers are real cloud sessions. Apply the `cloud-native` mode and batching rules through the MCP tools. Do not treat the MCP tool names as local built-ins.
+Use the owning lane when the current session is local and the swarm needs cloud capabilities. The workers are real cloud sessions. Apply the `cloud-native` mode and batching rules through the MCP tools. Do not treat the MCP tool names as local built-ins.
 
 ### local-subagent
 
