@@ -182,8 +182,6 @@ def validate_cloud_reference_routing(errors: list[str], warnings: list[str]) -> 
         router_file = path.name in {'execution-router.md', 'local-cloud-capability-matrix.md'}
         if not has_lane_language and not router_file:
             errors.append(f'{rel(path)} references cloud tools without lane routing language: {", ".join(hits)}')
-        elif has_lane_language:
-            warnings.append(f'{rel(path)} references cloud tools; verify the lane routing remains accurate')
 
 
 def validate_secrets(errors: list[str]) -> None:

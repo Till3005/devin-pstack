@@ -11,6 +11,8 @@ The human enters setup by pointing Devin at the pack's `FOR_AGENTS.md`. The boot
 
 Benny needs external configuration and two live Devin automations.
 
+Automation creation and durable operation require `cloud-native` or `cloud-via-mcp`. In `cloud-native` use direct automation tools. In `cloud-via-mcp` use the connected `devin-cloud` MCP server's automation tools and let the resulting cloud automation own durable execution. Without either lane, copying and editing the pack can proceed locally, but creating, updating, enabling, or testing live automations is `blocked` before side effects.
+
 Do not create or update an automation until the user explicitly asks. Never put a secret value in plugin files, prompts, or committed configuration.
 
 ## 1. Copy the pack and enable shared pstack skills
@@ -178,7 +180,7 @@ For each automation:
 2. Turn `FOR_AGENTS.md`, the finished Benny configuration, and the template intent into a complete natural-language request.
 3. Tell the live prompt to read and follow its exact committed operational file under `.devin/automations/benny/`.
 4. Use the stable repository-relative path, not a plugin source or cache path. Do not copy the operational file contents into the live prompt.
-5. Read and follow `devin_automation_manage`.
+5. Read and follow the `devin_automation_manage` contract through the owning cloud lane.
 6. Let `automate` discover Slack channels, the repository, and connected integrations.
 7. Let `automate` confirm that the copied pack and any referenced configuration files are committed in the same repository where the automation will run.
 8. Let `automate` show its draft table, obtain approval, ask readiness, and open the Automations editor.
@@ -241,7 +243,7 @@ Ask the user to update each existing automation directly in its Automations edit
 
 ### Creation boundary
 
-Never call a direct automation backend service. The only finish path is `devin_automation_manage` `create`/`update`, which raises the approval card the user reviews before anything is saved.
+Never call a direct automation backend service. The only finish path is `devin_automation_manage` `create`/`update` through `cloud-native` or `cloud-via-mcp`, which raises the approval card the user reviews before anything is saved.
 
 Do not enable either automation until the thread-safety test passes after the editor save.
 

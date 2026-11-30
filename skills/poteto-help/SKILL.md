@@ -23,11 +23,11 @@ Infer the need from the message and the conversation. A named situation, such as
 
 Check the state that changes the answer, and mention it only when it does:
 
-- No `~/.devin/rules/pstack-models.md` means `/setup-pstack` hasn't run for this user, so every role uses its default model.
+- No `~/.devin/rules/pstack-models.md` means `/setup-pstack` hasn't run for this user, so cloud roles use their default agent modes and local roles use default subagent profiles.
 - No `verify-*` skill or other app harness in the project means agents have no scripted way to drive the app. Mention `/create-verification-skill` when the question is about proving a change works.
 - No formal verification skill in the project means no property is checked past what tests reach. Mention `/create-formal-verification-skill` when the question is about a race, an invariant, or another case tests rarely hit. When one exists and the code it covers changed after the commit it records as last in sync, mention `/maintain-formal-verification-skill` if the question touches that code.
 
-When the model rule is missing and it matters, ask whether the user wants to pick a model for each role and a reasoning budget now. It matters when the user is new, the question is about setup or cost, or the answer depends on which models run. Ask at most once per chat. If the need is also unclear, ask both questions together. Offer two choices:
+When the execution rule is missing and it matters, ask whether the user wants to configure cloud modes, local subagent profiles, and a reasoning budget now. It matters when the user is new, the question is about setup or cost, or the answer depends on which models run. Ask at most once per chat. If the need is also unclear, ask both questions together. Offer two choices:
 
 - Now: give them `/setup-pstack` to type, and answer their question too.
 - Later: answer their question, and add one line saying every role keeps its default model until they run `/setup-pstack`.
@@ -35,14 +35,14 @@ When the model rule is missing and it matters, ask whether the user wants to pic
 ## Get set up
 
 1. Install by asking Devin to "install the plugin from github.com/Till3005/devin-pstack".
-2. Run [`/setup-pstack`](../setup-pstack/SKILL.md). It asks for a reasoning budget, maps a model to each role, and writes a rule. The rule applies to new chats. Then it offers once each to generate a verification skill and a formal verification skill for the project, unless the project already has one.
+2. Run [`/setup-pstack`](../setup-pstack/SKILL.md). It asks for a reasoning budget, maps cloud agent modes and local subagent profiles to roles, and writes a rule. The rule applies to new chats. Then it offers once each to generate a verification skill and a formal verification skill for the project, unless the project already has one.
 3. Start a real task with `/poteto-mode`, a goal, and a check that can pass or fail.
 
 Installing changes nothing until the user invokes a skill. Only `/setup-pstack` loads from the user's words. The [README](../../README.md) and [guide page 1](../../docs/guide/01-setup.md) have the details. Offer to word their first prompt with them, per [`references/prompting.md`](references/prompting.md).
 
-If cost is the worry, say where the tokens go and how to spend fewer. pstack spends extra tokens on subagents and review panels. Rerun `/setup-pstack` and pick a smaller budget or cheaper models. A role set to `auto` or `inherit-parent` runs on the chat's model, which saves tokens when the chat runs on Auto or a cheaper model. A shorter panel list runs fewer subagents, one for each entry. Save `/poteto-mode` for work that needs rigor.
+If cost is the worry, say where the tokens go and how to spend fewer. pstack spends extra tokens on subagents, cloud child sessions, and review panels. Rerun `/setup-pstack` and pick a smaller budget or cheaper local profiles. In `cloud_modes`, a role set to `auto` or `inherit-parent` omits `devin_mode` and inherits the parent cloud session mode. In `local_profiles`, it maps to `subagent_general`, which follows the parent model and can cost like another parent session. A shorter panel list runs fewer workers, one for each entry. Save `/poteto-mode` for work that needs rigor.
 
-This is devin-pstack, a Devin-native port of Lauren Tan's pstack (Cursor plugin, MIT). Everything in it runs on Devin mechanisms: subagents are Devin child sessions, `/loop` is `devin_reminder_manage`/`devin_automation_manage`, PR watching is `git_take_over_pr` plus `git_pr_checks`, and review-comment triage maps to Devin Review. The upstream Cursor version lives at `https://github.com/cursor/plugins/tree/main/pstack`; the [Devin adapter](../../docs/harness/devin.md) maps the names.
+This is devin-pstack, a Devin-native port of Lauren Tan's pstack (Cursor plugin, MIT). It routes work through four lanes: `cloud-native` inside Devin Cloud, `cloud-via-mcp` when Desktop controls Devin Cloud through the official MCP server, `local-subagent` for same-machine Desktop work, and `blocked` when a required capability is missing. Cloud lanes provide child sessions, durable reminders, automations, live PR ownership, and Devin Review. The local lane provides `run_subagent` workers, local verification, and local session recall. The upstream Cursor version lives at `https://github.com/cursor/plugins/tree/main/pstack`; the [Devin adapter](../../docs/harness/devin.md) maps the names.
 
 ## Start a task with `/poteto-mode`
 
@@ -74,8 +74,8 @@ The default answer is `/poteto-mode`, which runs most of the others when its ste
 | Know what a small diff could break outside itself | [`/blast-radius`](../blast-radius/SKILL.md) |
 | Settle types and module shape before code that crosses a function boundary | [`/architect`](../architect/SKILL.md) |
 | Get several attempts at one brief, merged into the best one | [`/arena`](../arena/SKILL.md) |
-| Run parallel checks over slices, or race workers, as Devin child sessions | [`/swarm`](../swarm/SKILL.md) |
-| Have different models review a diff and try to break it | [`/interrogate`](../interrogate/SKILL.md) |
+| Run parallel checks over slices, or race workers, in the correct local or cloud lane | [`/swarm`](../swarm/SKILL.md) |
+| Have diverse workers review a diff and try to break it, with diversity limits named | [`/interrogate`](../interrogate/SKILL.md) |
 | Fix a bug test-first when a cheap local test exists | [`/tdd`](../tdd/SKILL.md) |
 | Apply TypeScript rules to `.ts` or `.tsx` work | [`/typescript-best-practices`](../typescript-best-practices/SKILL.md) |
 | Strip comments before review, using a reviewer that didn't write them | [`/no-comments`](../no-comments/SKILL.md) |
@@ -90,11 +90,11 @@ The default answer is `/poteto-mode`, which runs most of the others when its ste
 | Vet a performance number before reporting or acting on it | [`/benchmark-checklist`](../benchmark-checklist/SKILL.md) |
 | Run a large or cross-cutting change, or one to review after stepping away | [`/figure-it-out`](../figure-it-out/SKILL.md) |
 | Keep a decision log during a run, and review it afterward | [`/show-me-your-work`](../show-me-your-work/SKILL.md) |
-| Pick a model for each role and a reasoning budget | [`/setup-pstack`](../setup-pstack/SKILL.md) |
+| Pick cloud modes, local profiles, and a reasoning budget | [`/setup-pstack`](../setup-pstack/SKILL.md) |
 | Turn their own working habits into a personal mode skill | [`/automate-me`](../automate-me/SKILL.md) |
 | Turn what a finished task taught into skill edits | [`/reflect`](../reflect/SKILL.md) |
 | Stop agents from repeating the same mistakes in this repo | [`/correct`](../correct/SKILL.md) |
-| Build a page whose buttons wake a Grok Bot over a webhook | [`/make-bot-ui`](../make-bot-ui/SKILL.md) |
+| Build a page whose buttons wake a Devin automation over a webhook | [`/make-bot-ui`](../make-bot-ui/SKILL.md) |
 | Find their way around pstack | `/poteto-help` |
 
 If a skill directory next to this one is missing from the table, read its frontmatter and route by its description. The `principle-*` directories are covered under principles below.
@@ -110,7 +110,7 @@ Close calls:
 Not in pstack:
 
 - `/deslop`, `control-cli`, and `control-ui` ship in this plugin.
-- `devin_reminder_manage`/`devin_automation_manage` cover `/loop`; skills are authored as plain SKILL.md files.
+- Durable `/loop` behavior requires a cloud lane: `devin_reminder_manage`/`devin_automation_manage` in `cloud-native`, or the equivalent `devin-cloud` MCP tools in `cloud-via-mcp`. Skills are authored as plain SKILL.md files.
 - pstack has no `/orchestrate` skill. If the slash menu shows `/orchestrate`, another plugin provides it.
 
 ## Playbooks and principles
@@ -136,7 +136,7 @@ Principles are one-rule skills that `/poteto-mode` reads and cites in its replie
 |---|---|
 | The mode stopped applying after a few turns | Skill context can fade as a chat moves on. Re-invoke `/poteto-mode`, or start each task with it. |
 | A question got treated as the next step of the last task | Say "new task", or say the turn doesn't need the mode. |
-| A new model choice had no effect | The rule from `/setup-pstack` applies to new chats. Start one. |
+| A new execution choice had no effect | The rule from `/setup-pstack` applies to new chats and new workers. Start one. |
 | Runs cost more than expected | See the cost paragraph under Get set up. |
 | A skill didn't load on its own | Only `/setup-pstack` loads from the user's words. The others load when the user types them or when `/poteto-mode` runs them, and it doesn't run every skill. |
 | Parallel agents overwrote each other | Give each agent its own worktree, or run them as Devin child sessions, which each get their own VM and checkout. |
