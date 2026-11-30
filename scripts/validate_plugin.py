@@ -130,7 +130,7 @@ def validate_execution_router(errors: list[str]) -> None:
         if lane not in text:
             errors.append(f'execution-router.yaml missing lane {lane}')
     cloud_expected = {'vm-isolation', 'cross-platform', 'cloud-agent-modes', 'durable', 'automations', 'review', 'live-pr-takeover', 'cloud-history'}
-    local_expected = {'same-machine', 'local-ui'}
+    local_expected = {'same-machine', 'local-ui', 'local-history'}
     if yaml_list(text, 'cloud_only_requirements') != cloud_expected:
         errors.append('execution-router.yaml cloud_only_requirements drifted from the router contract')
     if yaml_list(text, 'local_only_requirements') != local_expected:

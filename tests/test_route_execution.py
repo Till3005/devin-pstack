@@ -39,6 +39,16 @@ class RouteExecutionTest(unittest.TestCase):
         result = route_execution.choose_lane(caps(subagents='disabled', mcp='connected'), {'same-machine'})
         self.assertEqual(result['lane'], 'blocked')
 
+
+    def test_mixed_cloud_and_local_requirements_block_closed(self):
+        result = route_execution.choose_lane(caps(mcp='connected'), {'durable', 'same-machine'})
+        self.assertEqual(result['lane'], 'blocked')
+        self.assertIn('decompose the work into separate cloud and local units', result['missing'])
+
+    def test_cloud_surface_cannot_read_local_history(self):
+        result = route_execution.choose_lane(caps(surface='cloud'), {'local-history'})
+        self.assertEqual(result['lane'], 'blocked')
+
     def test_unknown_requirement_blocks_closed(self):
         result = route_execution.choose_lane(caps(), {'made-up'})
         self.assertEqual(result['lane'], 'blocked')

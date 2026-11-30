@@ -17,7 +17,7 @@ CLOUD_ONLY = {
     'live-pr-takeover',
     'cloud-history',
 }
-LOCAL_ONLY = {'same-machine', 'local-ui'}
+LOCAL_ONLY = {'same-machine', 'local-ui', 'local-history'}
 KNOWN_REQUIREMENTS = CLOUD_ONLY | LOCAL_ONLY | {
     'parallel-fanout',
     'write-files',
@@ -52,6 +52,16 @@ def choose_lane(caps: dict, requirements: set[str]) -> dict:
     subagents = caps.get('subagents', 'unknown')
     cloud_need = sorted(requirements & CLOUD_ONLY)
     local_need = sorted(requirements & LOCAL_ONLY)
+
+    if cloud_need and local_need:
+        return {
+            'lane': 'blocked',
+            'reasons': [
+                'no single execution lane satisfies both cloud-only requirements (' + ', '.join(cloud_need) +
+                ') and local-machine requirements (' + ', '.join(local_need) + ')'
+            ],
+            'missing': ['decompose the work into separate cloud and local units'],
+        }
 
     if surface == 'cloud':
         if local_need:

@@ -53,6 +53,7 @@ cloud_only_requirements:
 local_only_requirements:
   - same-machine
   - local-ui
+  - local-history
 selection:
   cloud_surface: cloud-native
   cloud_only_requirements:

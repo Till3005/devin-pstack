@@ -66,6 +66,8 @@ Then once, in a session:
 /setup-pstack
 ```
 
+Devin namespaces plugin slash commands as `/devin-pstack:<skill>`. The docs use bare skill names for readability; if a bare command does not resolve in the slash menu, use the namespaced form such as `/devin-pstack:setup-pstack` or `/devin-pstack:poteto-mode`.
+
 `/setup-pstack` writes separate cloud and local execution mappings to `~/.devin/rules/pstack-models.md`: `cloud_modes` for Cloud agent modes and `local_profiles` for Desktop subagent profiles. After that, start work with `/poteto-mode`.
 
 Optional cloud control plane: connect the plugin's `devin-cloud` MCP server in Customize → MCPs with an org-scoped service user key. This unlocks cloud child sessions, durable automation, fleet, Devin Review, and cloud memory from Desktop. Do not write the key into the repository.

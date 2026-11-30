@@ -37,6 +37,8 @@ Run:
 /setup-pstack
 ```
 
+Devin namespaces plugin slash commands as `/devin-pstack:<skill>`. This guide uses bare skill names for readability. If the bare slash command does not resolve, use `/devin-pstack:setup-pstack` and the matching prefixed form for other skills.
+
 [`/setup-pstack`](../../skills/setup-pstack/SKILL.md) probes the current runtime, asks for a reasoning budget, configures cloud modes and local subagent profiles, and writes `~/.devin/rules/pstack-models.md`. The rule has separate `cloud_modes` and `local_profiles` sections.
 
 The cloud defaults correspond to the `large` budget: most judgment roles use `ultra`, while swarm workers use `normal`. `medium` lowers cloud roles one step on the mode ladder and `small` lowers them two steps. In the local lane, the safe default is the default subagent model through profiles such as `subagent_explore` and `devin-pstack:poteto-agent`. Setup does not invent local model names when detection cannot prove they exist.

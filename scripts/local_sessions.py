@@ -141,6 +141,8 @@ def load_tool_events(db: sqlite3.Connection, session_id: str) -> tuple[str, list
     tables = {r[0] for r in db.execute("select name from sqlite_master where type='table'")}
     if 'tool_call_state' not in tables:
         return 'unavailable', []
+    if not OPTIONAL['tool_call_state'].issubset(columns(db, 'tool_call_state')):
+        return 'schema-unknown', []
     rows = db.execute(
         'select tool_call_id, tool_call_json, tool_call_update_json from tool_call_state where session_id=? order by rowid asc',
         (session_id,),
@@ -162,6 +164,8 @@ def load_tool_events(db: sqlite3.Connection, session_id: str) -> tuple[str, list
 def load_subagent_heads(db: sqlite3.Connection, session_id: str) -> list[dict[str, Any]]:
     tables = {r[0] for r in db.execute("select name from sqlite_master where type='table'")}
     if 'subagent_heads' not in tables:
+        return []
+    if not OPTIONAL['subagent_heads'].issubset(columns(db, 'subagent_heads')):
         return []
     rows = db.execute(
         'select agent_id, chain_node_id, updated_at from subagent_heads where session_id=? order by updated_at asc',
