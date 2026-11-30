@@ -33,22 +33,18 @@ Use direct cloud orchestration when the current session is already in Devin Clou
 - For one to four workers, use one `devin_session_create` batch with `notify_on_response: true` on every spec. For five or more workers, a race you may rerun, or any pipeline, invoke `dynamic-workflows` and use `run_workflow` so a crash resumes instead of respawning the swarm.
 - If cloud session creation rejects a mode, use the closest available mode below it on `ultra` > `fusion` > `normal` > `fast` > `fast-ultra` > `lite` and say so.
 
-### cloud-native
+### local-full
 
-Use the owning lane when the current session is local and the swarm needs cloud capabilities. The workers are real cloud sessions. Apply the `cloud-native` mode and batching rules through the MCP tools. Do not treat the MCP tool names as local built-ins.
-
-### local-subagent
-
-Use `run_subagent` when the work is same-machine exploration, editing, verification, UI control, or low-cost fan-out and no cloud-only requirement exists.
+Use `run_subagent` when the current session is local. This is the only local lane; there is no cloud fallback.
 
 - Pick the profile from `local_profiles` in `~/.devin/rules/pstack-models.md`, normally the `swarm workers` line. If no rule exists, use `devin-pstack:poteto-agent` for write-capable workers and `subagent_explore` for read-only workers.
 - Never pass `devin_mode` to a local subagent.
 - Prefer foreground for writers unless permissions are preflighted. Background workers cannot request new permission.
-- Keep local fan-out small enough for the machine. Without a cloud lane there is no dynamic workflow journal, no VM isolation, and no cross-platform matrix. If the swarm contract needs those, use the blocked contract instead of pretending parity.
+- Keep local fan-out sized to the machine. Strong isolation is available: seatbelt sandbox or Docker per worker when the task needs it (probe first). Platform-sensitive swarms can use Docker Linux lanes; Windows coverage is physically impossible and must be stated as a gap, never faked.
 
 ### blocked
 
-If the declared capabilities require a missing lane, stop before spawning. Report the capability, missing lane, and next unlock. Do not spawn a partial swarm whose result will look like full coverage.
+Blocked is reserved for physical impossibilities and cloud-resident resources. If the declared capabilities hit one, stop before spawning. Report the capability, missing lane, and next unlock. Do not spawn a partial swarm whose result will look like full coverage.
 
 ## Phase C: Fan out
 

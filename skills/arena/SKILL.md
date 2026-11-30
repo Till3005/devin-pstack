@@ -20,7 +20,7 @@ Every candidate gets the same prompt, so the prompt is the contract.
 
 ## Phase B: Choose lane
 
-### cloud-native or cloud-native
+### cloud-native
 
 Prefer a cloud lane for non-trivial generation because it preserves independent checkouts and mode diversity.
 
@@ -30,9 +30,9 @@ Prefer a cloud lane for non-trivial generation because it preserves independent 
 - If cloud session creation rejects a mode, use the nearest available mode on `ultra` > `fusion` > `normal` > `fast` > `fast-ultra` > `lite` or drop the seat. Keep at least two runners and say what changed.
 - Repeat one mode when the work is generation-bound rather than judgment-sensitive.
 
-In a cloud-native session use direct `devin_session_create` batching. In a local Desktop session use the owning lane and treat the workers as real cloud sessions.
+In a cloud-native session use direct `devin_session_create` batching.
 
-### local-subagent
+### local-full
 
 Use `run_subagent` when the artifact is same-machine work, the cost of cloud sessions is not justified, and no cloud-only requirement exists.
 
@@ -43,7 +43,7 @@ Use `run_subagent` when the artifact is same-machine work, the cost of cloud ses
 
 ### blocked
 
-If the arena contract needs cloud diversity, VM isolation, or cross-platform verification and no cloud lane exists, stop before spawning. Use the execution router's blocked contract.
+Blocked is reserved for physical impossibilities. Local isolation is real (worktrees, sandbox, Docker), so isolation alone never blocks an arena. Reduced model diversity locally is a disclosed limitation, not a blocker.
 
 ## Phase C: Fan out
 

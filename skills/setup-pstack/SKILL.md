@@ -16,14 +16,13 @@ Read `skills/poteto-mode/references/execution-router.md` before changing executi
 Classify the current session before asking questions.
 
 1. `cloud-native`: direct cloud orchestration tools are available.
-2. `cloud-native`: the cloud control plane is connected in a local session.
-3. `local-full`: `run_subagent` is available in a local session.
-4. `blocked`: neither cloud control nor local subagents are available.
+2. `local-full`: any local Desktop/CLI session. All execution is local; there is no cloud control plane.
+3. `blocked`: only physical impossibilities (lid-closed execution, Windows platform coverage).
 
 Also probe, without printing secrets:
 
-- Whether the cloud control plane is connected.
 - Whether local subagents are enabled.
+- Whether `scripts/local_schedule.py probe` shows CLI auth, since unattended durability depends on it.
 - Whether `devin` is on `PATH` or at the Desktop app bundled path.
 - Whether `devin auth status` is authenticated in the shell. Treat this as shell CLI state, not proof of Desktop auth state.
 - Whether `devin models list --format json` returns local models. If it fails, use the default subagent model policy rather than inventing model names.
@@ -162,7 +161,7 @@ Report four lines:
 
 - Cloud lane: configured modes, or `unavailable in this session`.
 - Local lane: profile mapping and permission posture.
-- Blocked capabilities: anything that still requires `cloud-native`, such as fleet, durable autopilot, automations, or Devin Review, when the MCP server is absent.
+- Durability posture: whether CLI auth is present for launchd unattended runs, or modes degrade to session-scoped. Physical limits: lid-closed execution and Windows coverage.
 
 Local sessions have no cloud dependency. Report what the local lane provides and the two physical limits (lid-closed, Windows).
 

@@ -82,11 +82,11 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 ## Subagents
 
-**Choose the execution lane before spawning anything.** Read `references/execution-router.md` from this skill's folder. A pstack worker is not always a Devin child session. It runs in one of four lanes: `cloud-native`, `local-full`, or `blocked`.
+**Choose the execution lane before spawning anything.** Read `references/execution-router.md` from this skill's folder. A pstack worker is not always a Devin child session. It runs in one of three lanes: `cloud-native`, `local-full`, or `blocked`.
 
 **cloud-native.** When direct cloud orchestration tools are available, a pstack subagent is a Devin child session spawned with `devin_session_create`. Each child gets its own VM, checkout, and context. Use `notify_on_response: true`, a role title, file pointers rather than inlined context, and an explicit `devin_mode` per role. Spawn a batch in one call when the lane supports it. For five or more judgment units or a staged pipeline, prefer a dynamic workflow (`run_workflow`; invoke the `dynamic-workflows` skill first).
 
-**local-subagent.** In a local Desktop session without cloud control, use `run_subagent` for same-machine exploration, edits, verification, UI control, and small parallel fan-out. `devin_mode` is invalid there. Use the profile named by the `local_profiles` mapping in `~/.devin/rules/pstack-models.md`; if none exists, use `devin-pstack:poteto-agent` for write-capable pstack delegates and `subagent_explore` for read-only research. Foreground is the safe default for writers. Use background only when the required tools are already approved or preflighted. Large fan-out is not automatically parity: without a cloud lane, keep it small and deliberate or block the parts that need workflow resume, VM isolation, or cross-platform coverage.
+**local-full.** In a local Desktop session, use `run_subagent` for same-machine exploration, edits, verification, UI control, and parallel fan-out. `devin_mode` is invalid there. Use the profile named by the `local_profiles` mapping in `~/.devin/rules/pstack-models.md`; if none exists, use `devin-pstack:poteto-agent` for write-capable pstack delegates and `subagent_explore` for read-only research. Foreground is the safe default for writers. Use background only when the required tools are already approved or preflighted. Isolation is real: worktrees by default, seatbelt sandbox or Docker containers when the contract needs stronger isolation. Durability is real too: unattended arcs arm through `scripts/local_schedule.py`, degrading to session-scoped operation when CLI auth is absent. Size fan-out to the machine honestly rather than pretending cloud-scale capacity.
 
 **blocked.** If the task contract needs a missing lane, stop before side effects and use the blocked contract in the execution router. Do not emulate durable cloud behavior with a fragile local loop.
 
@@ -103,7 +103,7 @@ The `lite` cloud mode is an exception. It runs only for trivial mechanical edits
 
 **Match execution cost to the job.** In cloud lanes, move on the ladder `ultra` > `fusion` > `normal` > `fast` > `fast-ultra` > `lite`: raise one step, up to `ultra`, for the hardest or subtlest work, lower one step for judgment, and two or more for routine work. If cloud session creation rejects a mode, never pass it again. Fall back to the role's line or default, then `normal`, then omit `devin_mode` to inherit the parent. Say so. In the local lane, do not invent model names. Use the configured profile or the default subagent model.
 
-**Cross-platform runs are a cloud capability.** A cloud child can target another machine type or an outpost pool. Use it when the task is platform-sensitive, and in the `fleet` playbook for deliberate multi-platform verification. Without `cloud-native` (or `local-full` with its local implementation), fleet is blocked.
+**Cross-platform runs.** A cloud child can target another machine type or an outpost pool. Locally, the `fleet` playbook covers macOS native plus Linux lanes in Docker; Windows is a physical coverage gap that must be stated in the report.
 
 **Isolation.** Cloud children already have separate VMs and checkouts. Local writers never share one checkout. Give each writer a git worktree, a private output directory, or a read-only brief. Instructions alone are not isolation.
 

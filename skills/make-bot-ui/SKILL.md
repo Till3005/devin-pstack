@@ -11,7 +11,7 @@ Build a page the user clicks. A server on this computer POSTs JSON to a Devin we
 
 ## Create the webhook automation
 
-Creating or updating the automation requires `cloud-native` (or `local-full` with its local implementation). In `cloud-native`, call direct automation tools. In `cloud-native`, use the owning lane's automation tools. Without either lane, the local page and server can still be built, but automation creation is `blocked` before side effects.
+In `cloud-native`, call direct automation tools. In `local-full`, automations are launchd-triggered headless sessions installed through `scripts/local_schedule.py` after probing CLI auth; without CLI auth the page and server still run locally and the bot responds while the session is open.
 
 Call `devin_automation_manage` `action="schemas"` first through the owning cloud lane to get the trigger and action shapes, then `validate_create`, then `create` (the user approves on the card). Set:
 
