@@ -92,6 +92,7 @@ By default it matches sessions whose working directory is the requested workspac
 | Background worker denied a tool | Background workers cannot prompt | Resume once in foreground or preflight permissions |
 | Scheduled job does nothing | Check job log in `~/.devin-pstack/jobs/<name>/output.log` | Usually CLI auth or workspace trust |
 | Fleet reports macOS-only | Docker absent or not running | Start Docker Desktop for Linux lanes |
+| Docker mount appears empty | macOS Docker Desktop does not share `/tmp` | Bind-mount workspace paths instead |
 | Recall schema unknown | Desktop internal schema changed | Do not mine SQLite; report the drift |
 
 ## Validate the repository
