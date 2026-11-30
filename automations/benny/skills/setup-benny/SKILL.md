@@ -11,7 +11,7 @@ The human enters setup by pointing Devin at the pack's `FOR_AGENTS.md`. The boot
 
 Benny needs external configuration and two live Devin automations.
 
-Automation creation and durable operation run in both lanes. In `cloud-native` use direct automation tools as before. In `local-full` the automations are launchd-triggered headless triage sessions: each trigger (schedule or webhook-received event) runs `devin -p` with the pack's triage or reproduce prompt in the target repo, installed through `scripts/local_schedule.py`. Slack webhook intake needs a small local listener or a scheduled Slack-polling pass; offer the polling pass first since it needs no exposed port. Probe CLI auth before arming anything.
+Automation creation and durable operation run in both lanes. In `cloud-native` use direct automation tools as before. In `local-full` the automations are launchd-triggered headless triage sessions: each trigger (schedule or webhook-received event) runs `devin -p` with the pack's triage or reproduce prompt in the target repo, installed through `scripts/local_schedule.py`. Slack webhook intake needs a small local listener or a scheduled Slack-polling pass; offer the polling pass first since it needs no exposed port. Probe CLI auth before arming anything. Without it, the pack still installs and the triage/reproduce skills run interactively on demand — only the unattended trigger waits on the one-time activation.
 
 Do not create or update an automation until the user explicitly asks. Never put a secret value in plugin files, prompts, or committed configuration.
 
