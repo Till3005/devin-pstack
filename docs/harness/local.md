@@ -96,7 +96,7 @@ python3 scripts/local_sessions.py search \
   --workspace "$PWD"
 ```
 
-Use `--all-workspaces` only when the user explicitly asks for cross-project recall. If the schema probe fails, do not mine the database. Fall back to `devin list --format json` or user-supplied exports and mark event-level evidence unavailable.
+By default the adapter matches sessions whose working directory is the requested workspace or inside it. A session opened in a parent folder is excluded unless you pass `--include-parent-workspaces`; use that only when the parent folder is the workspace the user actually opened. Use `--all-workspaces` only when the user explicitly asks for cross-project recall. If the schema probe fails, do not mine the database. Fall back to `devin list --format json` or user-supplied exports and mark event-level evidence unavailable.
 
 ## Common failures
 

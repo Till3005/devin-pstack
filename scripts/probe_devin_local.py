@@ -209,7 +209,7 @@ def derive_capabilities(tool_surface: dict, sessions_db: dict, cli: dict) -> dic
     mcp_names = sorted(
         t for t in tools
         if t not in generic_client_tools and (
-            t.startswith('mcp__devin') or 'devin-cloud' in t.lower() or t.startswith('devin_session')
+            t.startswith('mcp__devin') or 'devin-cloud' in t.lower()
         )
     )
     return {

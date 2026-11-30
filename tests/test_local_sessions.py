@@ -40,7 +40,7 @@ class LocalSessionsTest(unittest.TestCase):
     def args(self, **kw):
         base = dict(
             db=str(self.db_path), query='execution router', days=30, workspace='/repo',
-            all_workspaces=False, limit=10, matches_per_session=3, snippet_chars=120,
+            all_workspaces=False, include_parent_workspaces=False, limit=10, matches_per_session=3, snippet_chars=120,
             session_id='s1', max_messages=10, max_chars=200,
         )
         base.update(kw)
@@ -60,6 +60,11 @@ class LocalSessionsTest(unittest.TestCase):
     def test_parent_workspace_does_not_leak_into_child_scope(self):
         result = local_sessions.search(self.args(workspace='/repo/subproject'))
         self.assertEqual(result['results'], [])
+
+
+    def test_parent_workspace_requires_explicit_inclusion(self):
+        result = local_sessions.search(self.args(workspace='/repo/subproject', include_parent_workspaces=True))
+        self.assertEqual(len(result['results']), 1)
 
     def test_all_workspaces_is_explicit(self):
         result = local_sessions.search(self.args(all_workspaces=True))

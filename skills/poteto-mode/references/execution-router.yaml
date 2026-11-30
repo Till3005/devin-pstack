@@ -53,11 +53,14 @@ cloud_only_requirements:
 local_only_requirements:
   - same-machine
   - local-ui
-selection_order:
-  - cloud-native
-  - cloud-via-mcp
-  - local-subagent
-  - blocked
+selection:
+  cloud_surface: cloud-native
+  cloud_only_requirements:
+    connected: cloud-via-mcp
+    absent: blocked
+  same_machine_without_cloud_requirements:
+    subagents_enabled: local-subagent
+    subagents_disabled: blocked
 blocked_contract:
   prefix: BLOCKED
   required_fields:

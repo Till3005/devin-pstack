@@ -84,12 +84,14 @@ def workspace_tokens(session: sqlite3.Row) -> list[str]:
     return [os.path.normpath(os.path.expanduser(v)) for v in values if v]
 
 
-def workspace_matches(session: sqlite3.Row, workspace: str | None, all_workspaces: bool) -> bool:
+def workspace_matches(session: sqlite3.Row, workspace: str | None, all_workspaces: bool, include_parent: bool = False) -> bool:
     if all_workspaces or not workspace:
         return True
     wanted = os.path.normpath(os.path.abspath(os.path.expanduser(workspace)))
     for token in workspace_tokens(session):
         if token == wanted or token.startswith(wanted.rstrip(os.sep) + os.sep):
+            return True
+        if include_parent and wanted.startswith(token.rstrip(os.sep) + os.sep):
             return True
     return False
 
@@ -167,12 +169,12 @@ def load_subagent_heads(db: sqlite3.Connection, session_id: str) -> list[dict[st
     ).fetchall()
     return [dict(row) for row in rows]
 
-def load_sessions(db: sqlite3.Connection, since: int, workspace: str | None, all_workspaces: bool) -> list[sqlite3.Row]:
+def load_sessions(db: sqlite3.Connection, since: int, workspace: str | None, all_workspaces: bool, include_parent: bool = False) -> list[sqlite3.Row]:
     rows = db.execute(
         'select * from sessions where coalesce(hidden,0)=0 and last_activity_at >= ? order by last_activity_at desc',
         (since,),
     ).fetchall()
-    return [row for row in rows if workspace_matches(row, workspace, all_workspaces)]
+    return [row for row in rows if workspace_matches(row, workspace, all_workspaces, include_parent)]
 
 
 def search(args: argparse.Namespace) -> dict[str, Any]:
@@ -194,7 +196,7 @@ def search(args: argparse.Namespace) -> dict[str, Any]:
     since = int(time.time()) - args.days * 86400
     db = connect(path)
     try:
-        sessions = load_sessions(db, since, args.workspace, args.all_workspaces)
+        sessions = load_sessions(db, since, args.workspace, args.all_workspaces, getattr(args, 'include_parent_workspaces', False))
         for session in sessions:
             sid = session['id']
             rows = db.execute(
@@ -250,7 +252,7 @@ def get_session(args: argparse.Namespace) -> dict[str, Any]:
         if not session:
             result['error'] = 'session not found'
             return result
-        if not workspace_matches(session, args.workspace, args.all_workspaces):
+        if not workspace_matches(session, args.workspace, args.all_workspaces, getattr(args, 'include_parent_workspaces', False)):
             result['error'] = 'session outside requested workspace'
             return result
         rows = db.execute(
@@ -300,6 +302,7 @@ def main() -> int:
     search_p.add_argument('--days', type=int, default=7)
     search_p.add_argument('--workspace', default=os.getcwd())
     search_p.add_argument('--all-workspaces', action='store_true')
+    search_p.add_argument('--include-parent-workspaces', action='store_true')
     search_p.add_argument('--limit', type=int, default=10)
     search_p.add_argument('--matches-per-session', type=int, default=3)
     search_p.add_argument('--snippet-chars', type=int, default=220)
@@ -308,6 +311,7 @@ def main() -> int:
     get_p.add_argument('--session-id', required=True)
     get_p.add_argument('--workspace', default=os.getcwd())
     get_p.add_argument('--all-workspaces', action='store_true')
+    get_p.add_argument('--include-parent-workspaces', action='store_true')
     get_p.add_argument('--max-messages', type=int, default=80)
     get_p.add_argument('--max-chars', type=int, default=1200)
 
