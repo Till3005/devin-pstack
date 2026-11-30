@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "devin-cloud": {
+      "url": "https://mcp.devin.ai/mcp",
+      "headers": {
+        "Authorization": "Bearer ${DEVIN_PSTACK_SERVICE_USER_KEY}"
+      },
+      "description": "Optional Devin Cloud control plane for devin-pstack. Connect with an org-scoped service user key; never commit the key."
+    }
+  }
+}
