@@ -96,6 +96,7 @@ By default it matches sessions whose working directory is the requested workspac
 | Fleet reports macOS-only | Docker absent or not running | Start Docker Desktop for Linux lanes |
 | Docker mount appears empty | macOS Docker Desktop does not share `/tmp` | Bind-mount workspace paths instead |
 | Duplicate skills in the menu (`/swarm` and `/devin-pstack:swarm`) | Both the managed plugin and the symlink install are active | Pick one: remove the managed plugin in the webapp's plugin settings to keep bare names, or run `install_local.sh --uninstall` to keep the managed install |
+| Namespaced skills (`/devin-pstack:*`) show stale content | The managed plugin cache pins the revision it first resolved | Run `devin plugins update` to re-resolve at the latest HEAD — no webapp visit needed. If it fails with a team-settings timeout, that is network flakiness; retry on a stable connection |
 | Recall schema unknown | Desktop internal schema changed | Do not mine SQLite; report the drift |
 
 ## Validate the repository
