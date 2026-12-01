@@ -54,7 +54,7 @@ Raw artifacts are local working files under `.audit/`. They are ignored by git b
 
 1. Use `cloud-native` inside a cloud session.
 2. Use `local-full`
-3. Use `local-subagent` when the task is same-machine work and local subagents meet the contract.
+3. Use `local-full` when the task is same-machine work and local subagents meet the contract.
 4. Use `blocked` before side effects when no lane meets the contract.
 
 A skill must choose the lane before naming tools in a worker brief. A local session must never emit a bare cloud-only tool call as if it were locally available.

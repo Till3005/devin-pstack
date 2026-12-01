@@ -25,7 +25,7 @@
 
 ## What is this?
 
-[pstack](https://github.com/cursor/plugins/tree/main/pstack) is Lauren Tan ([@poteto](https://github.com/poteto))'s public set of agent skills for Cursor — 64 skills encoding how she works: fan-out sub-agents, adversarial review, slop removal, "prove it works" verification, and a set of named engineering principles.
+[pstack](https://github.com/cursor/plugins/tree/main/pstack) is Lauren Tan ([@poteto](https://github.com/poteto))'s public set of agent skills for Cursor — 65 skills encoding how she works: fan-out sub-agents, adversarial review, slop removal, "prove it works" verification, and a set of named engineering principles.
 
 **devin-pstack is not a find-and-replace port.** In a Cloud session it uses cloud-native tools unchanged. On Devin Desktop it is a **full-local** system: subagent fan-out with worktree isolation, launchd-scheduled headless sessions for unattended and overnight runs, Docker/seatbelt isolation, gh-driven PR loops, and local session recall — with no cloud dependency. `blocked` is reserved for the two physical impossibilities: lid-closed execution and Windows platform coverage.
 
@@ -84,7 +84,7 @@ Unattended local runs need one-time CLI auth (`devin auth login`) — Desktop si
 
 ## What's inside
 
-**64 skills total** — 61 core skills in `skills/`, plus 3 bundled in the benny automation pack — grouped by what they do for you:
+**65 skills total** — 61 core skills in `skills/`, plus 3 bundled in the benny automation pack — grouped by what they do for you:
 
 <details open>
 <summary><b>Orchestration & fan-out</b> — run many agents, one answer</summary>

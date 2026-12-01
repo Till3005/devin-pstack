@@ -25,7 +25,7 @@ pstack uses different mechanisms in Cloud and Desktop local sessions:
 - Cloud lanes use Devin agent modes such as `ultra`, `fusion`, `normal`, `fast`, `fast-ultra`, and `lite`.
 - Desktop local subagents use profiles. `run_subagent` does not accept `devin_mode`.
 - Durable reminders, automations, cross-platform fleet verification, live PR ownership, and Devin Review require `cloud-native` or `local-full`
-- Same-machine exploration, edits, verification, local UI control, and local recall can run in the `local-subagent` lane.
+- Same-machine exploration, edits, verification, local UI control, and local recall runs locally in the `local-full` lane.
 
 ## Configure execution
 
