@@ -93,6 +93,7 @@ By default it matches sessions whose working directory is the requested workspac
 | Scheduled job does nothing | Check job log in `~/.devin-pstack/jobs/<name>/output.log` | Usually CLI auth or workspace trust |
 | Fleet reports macOS-only | Docker absent or not running | Start Docker Desktop for Linux lanes |
 | Docker mount appears empty | macOS Docker Desktop does not share `/tmp` | Bind-mount workspace paths instead |
+| Duplicate skills in the menu (`/swarm` and `/devin-pstack:swarm`) | Both the managed plugin and the symlink install are active | Pick one: remove the managed plugin in the webapp's plugin settings to keep bare names, or run `install_local.sh --uninstall` to keep the managed install |
 | Recall schema unknown | Desktop internal schema changed | Do not mine SQLite; report the drift |
 
 ## Validate the repository

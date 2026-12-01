@@ -1,67 +1,57 @@
 # Local and cloud capability matrix
 
-This file records what the probes measured and what remains unproven. Regenerate the raw artifacts before trusting it on another machine.
+What each surface can actually do, measured on a real machine. Regenerate the probe artifacts before trusting this on another machine:
 
 ```bash
-PSTACK_SURFACE=desktop-local \
-PSTACK_TOOL_SURFACE=run_subagent,mcp_list_tools,mcp_call_tool \
-python3 scripts/probe_devin_local.py --output .audit/local-parity-baseline.json
-
-python3 scripts/probe_devin_mcp.py --output .audit/mcp-baseline.json
+python3 scripts/probe_devin_local.py --json
+python3 scripts/local_schedule.py probe
 ```
-
-`PSTACK_TOOL_SURFACE` names orchestration tools actually visible inside the session. Generic MCP client tools such as `mcp_call_tool` do not prove a Devin MCP server is connected.
-
-## Baseline measured on 2026-11-30
-
-| Probe | Result |
-| --- | --- |
-| Devin CLI binary | Present only inside `/Applications/Devin.app`, not on `PATH` |
-| CLI auth in the Desktop shell | `not-logged-in` |
-| Local model list through CLI | Blocked by CLI auth |
-| Desktop app | Present |
-| Local session database | Present and schema-probed |
-| Local session tables | Includes `sessions`, `message_nodes`, `message_search`, `tool_call_state`, and `subagent_heads` |
-| Current Desktop session tool surface | `run_subagent` present, cloud orchestration tools absent |
-| Devin MCP configured in current session | Absent |
-| MCP endpoint unauthenticated initialize | HTTP 401 with an OAuth challenge |
-| MCP protected resource metadata | HTTP 200. It names `https://api.devin.ai` as the authorization server |
-| Discovered OAuth authorization server | HTTP 200 with `authorization_code`, `refresh_token`, and PKCE `S256` support |
-| Desktop OAuth connect flow | Untested |
-| `devin --cloud -r <id> -p` resume bridge | Untested because the CLI is not authenticated |
-
-Raw artifacts are local working files under `.audit/`. They are ignored by git because machine state is not a portable plugin contract.
 
 ## Runtime matrix
 
-| Capability | Cloud native | Desktop with Devin MCP | Desktop without Devin MCP |
-| --- | --- | --- | --- |
-| Spawn independent workers | Managed child sessions | Cloud child sessions or local subagents | Local subagents |
-| True VM isolation | Yes | Yes, for cloud children | No. Use worktrees and private output directories |
-| Parallel fan-out | Yes | Yes | Yes, when permissions allow it |
-| Worker resume | Yes | Yes, for cloud children | Limited foreground resume |
-| Inspect worker events | Yes | Yes, for cloud sessions | Local session database, schema-probed |
-| Cross-platform fleet | Yes | Yes | No |
-| Cloud agent modes | Yes | Yes, for cloud children | No. Use local model profiles |
-| Durable reminders | Yes | Cloud schedules or cloud child sessions | No |
-| Automations | Yes | Yes | No |
-| Devin Review triage | Yes | Yes | No. Use manual `gh` review triage |
-| PR live takeover | Yes | Cloud lane only | No. Poll with `gh` during the open turn |
-| Session search | Yes | Cloud session search | Local session database plus `devin list` when authenticated |
-| Local Desktop UI control | No, except through Local Hands | Yes | Yes |
+| Capability | Cloud session | Desktop/CLI local session |
+| --- | --- | --- |
+| Spawn independent workers | Managed child sessions | `run_subagent` subagents |
+| Isolation | VM per child | Worktree default; seatbelt sandbox or Docker when stronger isolation is needed |
+| Parallel fan-out | Yes, large | Yes, sized to the machine |
+| Worker resume | Yes | Foreground resume for live subagents |
+| Inspect worker events | Cloud events API | `read_subagent` results + read-only local session database |
+| Cross-platform fleet | Yes, machine types and outposts | macOS native + Linux lanes in Docker; Windows is a stated coverage gap |
+| Agent modes / models | `devin_mode` modes | Local subagent profiles; never pass `devin_mode` locally |
+| Durable scheduling | `devin_reminder_manage` | launchd jobs running `caffeinate devin -r <session> -p`, while the Mac is awake |
+| Unattended PR watching | Live takeover notifications | launchd watcher or in-turn `gh` polling |
+| Review triage | Devin Review | `gh api` review comments + local triage |
+| Automations | `devin_automation_manage` | launchd-triggered headless triage sessions |
+| Session recall | Cloud session search | Read-only schema-probed local session database |
+| Local UI control | No | Yes |
+
+## Hard limits of local execution (physical, not design)
+
+1. A sleeping or powered-off Mac runs nothing. Lid-closed durability does not exist locally.
+2. Windows platform verification is impossible on a Mac. Linux is covered through Docker.
+3. Unattended headless execution requires one-time CLI auth on a paid Devin plan; without it everything degrades to session-scoped operation.
 
 ## Lane selection contract
 
-1. Use `cloud-native` inside a cloud session.
-2. Use `local-full`
-3. Use `local-full` when the task is same-machine work and local subagents meet the contract.
-4. Use `blocked` before side effects when no lane meets the contract.
+1. Inside a cloud session → `cloud-native`.
+2. In any local session → `local-full`. There is no cloud-proxy lane.
+3. `blocked` only for the physical limits above or cloud-resident resources (cloud history, cloud agent modes).
 
-A skill must choose the lane before naming tools in a worker brief. A local session must never emit a bare cloud-only tool call as if it were locally available.
+A skill chooses the lane before naming tools in a worker brief. A local session never emits a bare cloud-only tool call as if it were locally available.
 
 ## Probe interpretation rules
 
-- CLI auth and Desktop auth can differ. A logged-out shell CLI does not prove Desktop is logged out.
-- The local session database is an internal schema. Read it only after probing required tables and columns, and open it read-only.
-- An OAuth challenge from `https://mcp.devin.ai/mcp` proves authentication is required. It does not prove Devin Desktop supports the OAuth flow.
-- A plugin can declare the MCP server, but the user still controls connection and credentials.
+- CLI auth and Desktop auth are separate. A logged-out shell CLI says nothing about Desktop.
+- The local session database is an internal schema. Read it only after schema probing, always read-only, workspace-scoped.
+- CLI authentication on Windsurf-flavored accounts requires the enterprise login path; see `docs/harness/cli-auth.md`.
+
+## Baseline measured on this machine (2026-12-01)
+
+| Probe | Result |
+| --- | --- |
+| CLI binary | Present at `~/.local/bin/devin` and inside Devin.app |
+| Docker | 29.5.2 running; Linux execution verified; `/tmp` is not shared — mount workspace paths |
+| launchd lifecycle | install/list/remove verified end to end |
+| Parallel subagent fan-out | verified live with per-writer output isolation |
+| Session database | schema-probed; tables include `sessions`, `message_nodes`, `message_search`, `tool_call_state`, `subagent_heads` |
+| CLI auth | enterprise flow authenticates; headless use gated on paid plan |

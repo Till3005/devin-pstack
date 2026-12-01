@@ -4,19 +4,21 @@ In this page you install the plugin, configure how pstack executes work, and run
 
 ## Install the plugin
 
-In any Devin session, tell the agent:
+**Fastest path (Desktop/CLI, zero auth):** clone the repository and run:
+
+```bash
+bash scripts/install_local.sh
+```
+
+This symlinks skills and subagent profiles into Devin's user scan paths. No sign-in of any kind is needed, edits to the clone apply to the next session, and skills appear as bare slash commands (`/swarm`, `/poteto-mode`). Verify with `devin skills list | grep swarm` or `bash scripts/install_local.sh --status`.
+
+**Cloud/webapp path:** in the webapp's plugin settings, add `github.com/Till3005/devin-pstack`, or tell any Devin session:
 
 ```text
 install the plugin from github.com/Till3005/devin-pstack
 ```
 
-For local authoring, clone the repository and run:
-
-```bash
-devin plugins install --local /path/to/devin-pstack
-```
-
-A local-folder install is linked, so edits apply to the next session. Skills keep their names after installation. The [Devin adapter](../harness/devin.md) covers the lane model.
+The managed install covers cloud sessions (local symlinks do not exist inside cloud VMs) and shows skills namespaced as `/devin-pstack:<skill>`. The [Devin adapter](../harness/devin.md) covers the lane model.
 
 ## Understand the two execution domains
 
@@ -24,7 +26,7 @@ pstack uses different mechanisms in Cloud and Desktop local sessions:
 
 - Cloud lanes use Devin agent modes such as `ultra`, `fusion`, `normal`, `fast`, `fast-ultra`, and `lite`.
 - Desktop local subagents use profiles. `run_subagent` does not accept `devin_mode`.
-- Durable reminders, automations, cross-platform fleet verification, live PR ownership, and Devin Review require `cloud-native` or `local-full`
+- Durability, automations, fleet verification, and PR watching all run locally: launchd scheduling, Docker lanes, and `gh`-driven loops.
 - Same-machine exploration, edits, verification, local UI control, and local recall runs locally in the `local-full` lane.
 
 ## Configure execution
@@ -35,7 +37,7 @@ Run:
 /setup-pstack
 ```
 
-Devin namespaces plugin slash commands as `/devin-pstack:<skill>`. This guide uses bare skill names for readability. If the bare slash command does not resolve, use `/devin-pstack:setup-pstack` and the matching prefixed form for other skills.
+With `install_local.sh` the skills are bare slash commands (`/setup-pstack`). With the managed plugin install they are namespaced (`/devin-pstack:setup-pstack`). This guide uses bare names; add the prefix if you installed through the managed path.
 
 [`/setup-pstack`](../../skills/setup-pstack/SKILL.md) probes the current runtime, asks for a reasoning budget, configures cloud modes and local subagent profiles, and writes `~/.devin/rules/pstack-models.md`. The rule has separate `cloud_modes` and `local_profiles` sections.
 
