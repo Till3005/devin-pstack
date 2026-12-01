@@ -13,7 +13,7 @@ The scope is what the user names. Otherwise it is the branch diff from its merge
 
 ## Choose lane
 
-Read the execution router at `skills/poteto-mode/references/execution-router.md` and arena's lane rules.
+Read the execution router at `../poteto-mode/references/execution-router.md` and arena's lane rules.
 
 - Prefer `cloud-native` when adversaries need diverse cloud modes. Locally, `local-full` covers the rest: independent worktrees or Docker containers give each adversary its own environment.
 - Use `local-full` when the scope is present in the local checkout and same-machine verification is enough. Each adversary still gets its own worktree or private output directory.

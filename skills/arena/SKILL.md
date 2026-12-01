@@ -7,7 +7,7 @@ description: "Spawn N parallel candidates at the same task, pick a base, graft t
 
 Open a todolist with one entry per phase: Frame, Choose lane, Fan out, Cross-judge, Pick, Graft, Verify.
 
-Read the execution router at `skills/poteto-mode/references/execution-router.md` before spawning. Arena is lane-aware. Cloud lanes provide VM isolation and cloud-mode diversity. The local lane provides same-machine candidates but not the same diversity axis.
+Read the execution router at `../poteto-mode/references/execution-router.md` before spawning. Arena is lane-aware. Cloud lanes provide VM isolation and cloud-mode diversity. The local lane provides same-machine candidates but not the same diversity axis.
 
 ## Phase A: Frame
 

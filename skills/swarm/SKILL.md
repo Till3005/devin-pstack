@@ -13,7 +13,7 @@ Open a todolist with one entry per phase before launching anything.
 4. Aggregate
 5. Report
 
-Read the execution router at `skills/poteto-mode/references/execution-router.md` before spawning. The lane is part of the swarm contract.
+Read the execution router at `../poteto-mode/references/execution-router.md` before spawning. The lane is part of the swarm contract.
 
 ## Phase A: Frame
 

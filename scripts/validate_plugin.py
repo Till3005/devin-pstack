@@ -239,6 +239,17 @@ def validate_lane_names(errors: list[str]) -> None:
                 errors.append(f'{relpath} references retired lane {lane}; canonical lanes are cloud-native/local-full/blocked')
 
 
+def validate_cross_skill_links(errors: list[str]) -> None:
+    bad = re.compile(r'`skills/[a-z0-9-]+/')
+    for skill_md in sorted((ROOT / 'skills').rglob('*.md')):
+        try:
+            text = read(skill_md)
+        except UnicodeDecodeError:
+            continue
+        for match in bad.findall(text):
+            errors.append(f'{rel(skill_md)} uses repo-root-relative {match}…; use sibling-relative ../<skill>/ form so links resolve in every install layout')
+
+
 def validate_script_references(errors: list[str]) -> None:
     pattern = re.compile(r'scripts/([a-z0-9_]+\.(?:py|sh))\b')
     fence = re.compile(r'```.*?```', re.DOTALL)
@@ -315,6 +326,7 @@ def main() -> int:
     validate_router_md_consistency(errors)
     validate_lane_names(errors)
     validate_script_references(errors)
+    validate_cross_skill_links(errors)
     validate_markdown_links(errors)
     validate_cloud_reference_routing(errors, warnings)
     validate_secrets(errors)

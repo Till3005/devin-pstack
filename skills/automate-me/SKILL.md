@@ -25,7 +25,7 @@ Update mode changes the rest of the flow:
 
 ### 1. Mine their history
 
-Choose history lanes before fanning out, per `skills/poteto-mode/references/execution-router.md`.
+Choose history lanes before fanning out, per `../poteto-mode/references/execution-router.md`.
 
 - In Devin Desktop, mine local history through `<plugin-root>/scripts/local_sessions.py search`, scoped to this workspace and the requested time window.
 - In a `cloud-native` session, use direct `devin_session_search` filtered by the session owner's user id and `created_after`, scoped to this repo when the skill is project-bound.
