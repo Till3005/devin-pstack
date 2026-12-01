@@ -2,6 +2,10 @@
 
 pstack was written for Cursor. devin-pstack keeps the user-facing skill names but routes execution through the capabilities that exist in the current Devin surface. Read this file once, then use the execution router for detailed lane rules: `skills/poteto-mode/references/execution-router.md`.
 
+## Cloud tool verification
+
+The cloud-lane tool names referenced by skills (`devin_session_create`, `devin_session_search`, `devin_session_interact`, `devin_session_events`, `devin_reminder_manage`, `devin_automation_manage`) are verified against the official Devin MCP documentation (docs.devin.ai/work-with-devin/devin-mcp, 2026-12-01). The reminder semantics the playbooks use — RRULE with mandatory `UNTIL`, `COUNT=1` for one-shot — match the documented API exactly. The MCP also exposes a wait primitive that blocks until child sessions finish in one call; cloud playbooks currently pace coordination with reminder heartbeats, which is correct but conservative — adopting the wait primitive is a noted enhancement, pending cloud-session behavioral verification.
+
 ## Execution lanes
 
 | Lane | Where it runs | What it means |
