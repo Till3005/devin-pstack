@@ -27,6 +27,7 @@ mistake gets fixed at the highest level that works, per `/correct`.
 | Credential files never committed | `.gitignore` (`.env`, `credentials.toml`, `*.pem`, `*.key`) |
 | Skills never carry `disable-model-invocation` | validator frontmatter checks |
 | Shared scripts stay single-source at repo-root `scripts/`; skills reference through committed intra-repo symlinks | repo layout + `validate_script_references` |
+| Cross-skill references use sibling-relative form (`../<skill>/`), never repo-root-relative | `validate_cross_skill_links` in validator |
 
 ## Judgment-call rules (docs level — nothing fails when skipped)
 
@@ -35,3 +36,11 @@ mistake gets fixed at the highest level that works, per `/correct`.
   rewrites caused user-facing contradictions once already.
 - Do not diverge from upstream pstack skill descriptions for cosmetic
   reasons; upstream sync cost outweighs local polish.
+- Invocation-time correctness is not install-time correctness. Any name
+  or path that resolves at the moment of use — profile names, cross-skill
+  links, script paths — must be traced from the caller's context, not the
+  repo's. Profile names resolve against what the session exposes: bare
+  under the symlink install, `devin-pstack:`-namespaced under managed.
+- Verify a constraint exists before mass-editing to satisfy it. The 200
+  character description "limit" was an audit heuristic; editing toward it
+  would have degraded trigger accuracy for nothing.
