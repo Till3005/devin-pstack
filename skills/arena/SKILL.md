@@ -36,7 +36,7 @@ In a cloud-native session use direct `devin_session_create` batching.
 
 Use `run_subagent` when the artifact is same-machine work, the cost of cloud sessions is not justified, and no cloud-only requirement exists.
 
-- Read `local_profiles` in `~/.devin/rules/pstack-models.md`. If no mapping exists, use `devin-pstack:poteto-agent` for write-capable candidates.
+- Read `local_profiles` in `~/.devin/rules/pstack-models.md`. If no mapping exists, use the plugin's write-capable delegate profile — `poteto-agent` or `devin-pstack:poteto-agent`, whichever form your session exposes.
 - Do not pass `devin_mode` to local subagents.
 - Local candidates may all run on the default subagent model. Say that diversity is reduced when no distinct local profiles are configured.
 - Keep the arena small enough for the machine. Use foreground for writers unless permissions are preflighted.

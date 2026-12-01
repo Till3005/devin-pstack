@@ -39,7 +39,7 @@ Accepted current shape:
 cloud_modes:
   feature, refactoring: ultra
 local_profiles:
-  swarm workers: devin-pstack:poteto-agent
+  swarm workers: poteto-agent
 ```
 
 Migration rules:
@@ -85,21 +85,23 @@ Validate every real cloud mode before writing it. In a `cloud-native` session us
 
 Local execution uses profiles because `run_subagent` takes a profile, not a model or `devin_mode`.
 
+Profile names depend on the install. Before writing any `local_profiles` mapping, look at the subagent profiles your session actually exposes: the zero-auth symlink install exposes them bare (`poteto-agent`), the managed plugin install exposes them namespaced (`devin-pstack:poteto-agent`). Write the form you actually observe — never a form your session does not list. The examples below use the bare form; substitute the namespaced form when that is what the session exposes.
+
 Defaults:
 
 ```yaml
 local_profiles:
   research: subagent_explore
-  workers: devin-pstack:poteto-agent
-  verification: devin-pstack:poteto-agent
-  swarm workers: devin-pstack:poteto-agent
-  judgment and prose: devin-pstack:poteto-agent
+  workers: poteto-agent
+  verification: poteto-agent
+  swarm workers: poteto-agent
+  judgment and prose: poteto-agent
 ```
 
 Meanings:
 
 - `subagent_explore` is read-only research on the default subagent model.
-- `devin-pstack:poteto-agent` is the plugin's write-capable pstack delegate.
+- `poteto-agent` is the plugin's write-capable pstack delegate (bare or namespaced per the install).
 - `subagent_general` follows the parent's model and can cost as much as another parent session. Use it only when the user chooses parent-model parity.
 
 If the user wants pinned local models and detection proves the model ids or aliases, generate user-level profiles under `~/.config/devin/agents/` with distinct names such as `pstack-worker-opus.md` or `pstack-worker-swe.md`. Each profile needs only `name`, `description`, `model`, and the system prompt. Do not pin a model that detection did not find or the user did not confirm. Do not overwrite a user file without showing the diff.
@@ -147,10 +149,10 @@ cloud_modes:
 
 local_profiles:
   research: subagent_explore
-  workers: devin-pstack:poteto-agent
-  verification: devin-pstack:poteto-agent
-  swarm workers: devin-pstack:poteto-agent
-  judgment and prose: devin-pstack:poteto-agent
+  workers: poteto-agent
+  verification: poteto-agent
+  swarm workers: poteto-agent
+  judgment and prose: poteto-agent
 ```
 
 Preserve user overrides on reruns unless the user asks for a reset.
