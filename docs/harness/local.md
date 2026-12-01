@@ -41,8 +41,10 @@ Relevant profiles:
 
 - `subagent_explore`: read-only research.
 - `subagent_general`: follows the parent model and can cost like another parent session.
-- `devin-pstack:poteto-agent`: write-capable pstack delegate supplied by this plugin.
-- `devin-pstack:comment-sicko`: comment reviewer supplied by this plugin.
+- `poteto-agent`: write-capable pstack delegate supplied by this plugin.
+- `comment-sicko`: comment reviewer supplied by this plugin.
+
+Profile names depend on the install: the symlink install exposes them bare as above; the managed plugin install exposes them namespaced (`devin-pstack:poteto-agent`, `devin-pstack:comment-sicko`). Skills resolve whichever form the session exposes.
 
 Foreground is the safe default for writers. Background workers cannot prompt for new permission. If a background worker is denied, resume it once in the foreground. Never enable Bypass.
 

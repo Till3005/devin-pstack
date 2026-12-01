@@ -39,7 +39,7 @@ The validator fails when shared fields drift.
 
 | Cursor | Devin Cloud | Devin Desktop local |
 | --- | --- | --- |
-| Task subagent / `poteto-agent` | Cloud child session | `run_subagent` with `devin-pstack:poteto-agent` or a configured local profile |
+| Task subagent / `poteto-agent` | Cloud child session | `run_subagent` with the plugin delegate profile (bare or namespaced per install) or a configured local profile |
 | Cloud subagent | Native cloud child session | Not applicable locally; local subagents fill the role |
 | Same-machine helper | Not the default | `run_subagent` foreground or background |
 

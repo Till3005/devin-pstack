@@ -37,7 +37,7 @@ Use direct cloud orchestration when the current session is already in Devin Clou
 
 Use `run_subagent` when the current session is local. This is the only local lane; there is no cloud fallback.
 
-- Pick the profile from `local_profiles` in `~/.devin/rules/pstack-models.md`, normally the `swarm workers` line. If no rule exists, use `devin-pstack:poteto-agent` for write-capable workers and `subagent_explore` for read-only workers.
+- Pick the profile from `local_profiles` in `~/.devin/rules/pstack-models.md`, normally the `swarm workers` line. If no rule exists, use the plugin's write-capable delegate profile for write workers — `poteto-agent` or `devin-pstack:poteto-agent`, whichever form your session exposes — and `subagent_explore` for read-only workers.
 - Never pass `devin_mode` to a local subagent.
 - Prefer foreground for writers unless permissions are preflighted. Background workers cannot request new permission.
 - Keep local fan-out sized to the machine. Strong isolation is available: seatbelt sandbox or Docker per worker when the task needs it (probe first). Platform-sensitive swarms can use Docker Linux lanes; Windows coverage is physically impossible and must be stated as a gap, never faked.
