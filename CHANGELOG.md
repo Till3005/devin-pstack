@@ -2,6 +2,29 @@
 
 All notable changes to this port. Since 1.0.0, versioning follows the port rather than upstream pstack; older entries retain their upstream-tracking `+devin.N` names.
 
+## [1.2.0] — the verified release
+
+First behaviorally verified stable release: every surface and capability
+mapping tested end-to-end on a real machine, at zero or minimal cost.
+
+### Added
+- Proxy support in the durability layer: `scripts/local_schedule.py` bakes `HTTPS_PROXY` into launchd runners at install time (`--proxy` to override) — unattended execution now works on proxy-dependent machines.
+- Five behavioral tests for the installer in an isolated HOME: full linkage, idempotency, status counts, safe uninstall, collision protection; `--status` reports agents.
+- `docs/harness/verification-matrix.md`: every surface and mapping with test method, cost, and result.
+- Validator enforcement for cross-skill links (`validate_cross_skill_links`).
+- AGENTS.md rule table: invocation-time correctness and verify-before-mass-edit rules.
+
+### Fixed
+- CLI auth root cause: TUN-mode proxy routing Devin domains DIRECT explained every failure previously attributed to account systems or plan walls. `HTTPS_PROXY` unlocks auth, models, headless, and `devin plugins update`.
+- Eight skills referenced the execution router through paths unresolvable at invocation time; sibling-relative form now verified in every install layout.
+- Profile names resolve against what the session exposes (bare vs `devin-pstack:`-namespaced per install mode); `setup-pstack` detects instead of hardcoding.
+- `poteto-help` install and namespace framing inverted relative to the zero-auth reality.
+- `recall` dropped the `<plugin-root>` concept; end-to-end verified against the real session database.
+- Capability matrix rewritten for the full-local architecture; setup guide leads with zero-auth install; truncated overnight-guide sentence repaired.
+
+### Verified end-to-end
+- Desktop local: zero-auth install, hot-reload, fan-out isolation. CLI: auth, headless `HEADLESS-OK`. Unattended: launchd job to exact file side effect in under 20 seconds. Cloud: `--cloud` execution `CLOUD-OK` plus plugin skills visible inside cloud sessions.
+
 ## [1.1.0]
 
 ### Added
