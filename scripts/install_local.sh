@@ -32,7 +32,19 @@ do_status() {
       missing=$((missing+1))
     fi
   done
-  echo "linked=$linked missing=$missing stale=$stale target=$TARGET_DIR"
+  local alinked=0 amissing=0
+  if [ -d "$AGENTS_SRC" ]; then
+    for agent in "$AGENTS_SRC"/*.md; do
+      [ -f "$agent" ] || continue
+      atarget="$AGENTS_TARGET_DIR/$(basename "$agent")"
+      if [ -L "$atarget" ] && [ "$(readlink "$atarget")" = "$agent" ]; then
+        alinked=$((alinked+1))
+      else
+        amissing=$((amissing+1))
+      fi
+    done
+  fi
+  echo "linked=$linked missing=$missing stale=$stale agents_linked=$alinked agents_missing=$amissing target=$TARGET_DIR"
 }
 
 do_install() {
