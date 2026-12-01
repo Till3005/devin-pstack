@@ -1,0 +1,58 @@
+schema_version: 2
+lanes:
+  cloud-native:
+    surface: cloud
+    tools: direct
+    note: unchanged cloud behavior with direct cloud orchestration tools
+  local-full:
+    surface: desktop-local
+    isolation:
+      default: git-worktree
+      stronger: seatbelt-sandbox-or-docker
+    durability: launchd-headless-cli-while-mac-awake
+    pr_loops: gh
+    memory: local-sessions-db
+    fleet: macos-native-plus-linux-via-docker
+    sub_modes:
+      local-interactive: work happens during the open user turn with gh polling and in-session subagents
+      local-unattended: work survives the turn end via launchd jobs resuming the session headlessly; degrades to session-scoped when CLI auth is absent
+  blocked:
+    side_effects: forbidden
+    only_for:
+      - lid-closed-durability
+      - windows-platform
+      - cloud-history
+      - cloud-agent-modes
+cloud_resource_only_requirements:
+  - cloud-history
+  - cloud-agent-modes
+physically_blocked_local_requirements:
+  - lid-closed-durability
+  - windows-platform
+local_capable_requirements:
+  - same-machine
+  - local-ui
+  - parallel-fanout
+  - write-files
+  - low-cost
+  - inspect-events
+  - local-history
+  - interactive-pr
+  - vm-isolation
+  - cross-platform
+  - durable
+  - automations
+  - review
+  - live-pr-takeover
+selection:
+  cloud_surface: cloud-native
+  local_surface: local-full
+  cloud_resource_or_physical_impossibility: blocked
+blocked_contract:
+  prefix: BLOCKED
+  required_fields:
+    - capability
+    - required_lane
+    - missing
+    - side_effect_statement
+    - next_unlock

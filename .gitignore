@@ -1,3 +1,12 @@
 node_modules/
 .DS_Store
 *.log
+.audit/
+__pycache__/
+
+# Credentials and local secret material must never be committed
+.env
+.env.*
+credentials.toml
+*.pem
+*.key

@@ -5,30 +5,66 @@ description: "Reconstruct your recent working context from your own chat history
 
 # Recall
 
-**Before you start or resume work, you rebuild the user's recent working context and hand back a tight capsule of where things stand now and what to do next.**
+**Before you start or resume work, rebuild the user's recent working context and hand back a tight capsule of where things stand now and what to do next.**
 
 Keep it tight and on-topic. Read only what the in-scope threads need, then stop.
 
-Your context lives in two records. Your own chat history holds what you did and decided. The shared record holds everything that happened around the same code under other names: the symptoms users keep reporting, the fixes that shipped and got reverted, the errors still firing in prod. That second record lives in source control, the issue tracker, chat and issue channels, long-form docs, and error tracking. A feature with a long bug tail keeps most of its story there, so don't reconstruct it from your transcripts alone.
+Your context lives in two records. Your own chat history holds what you did and decided. The shared record holds what happened around the same code under other names: user reports, shipped and reverted fixes, errors still firing in prod. That second record lives in source control, the issue tracker, chat and issue channels, long-form docs, and error tracking.
 
-On Devin, session history is queried, not globbed: `devin_session_search` does keyword search over titles and message bodies (filter by `created_after`, `tags`, `user_ids`, `origins`), `devin_session_interact` `action="get"` gives a session's details and `structured_output`, `get_messages` pages its messages, and `devin_session_events` `action="search"`/`"details"` digs into a single session's full event stream.
+## 1. Classify, then route
 
-1. Classify, then route. One specific prior chat to resume is the `session-pickup` playbook, not this. Turning habits into a durable skill is `automate-me`. A human-readable summary of your work is a different task. Recall loads working context across recent chats before you act. If the user already gave you a full state capsule (paths, branch, the change), use it and skip the mining.
-2. Lock the scope before searching. Pin the window ("recent" is a real range, default the last 7 days), the topic if named, and the workspace (default the active one. Never read another project's transcripts without being asked). State the scope back. Never quietly turn "all" into "recent N".
-3. Fan out across your session history. Run `devin_session_search` with several short queries (synonyms, file/PR/product names) bounded by `created_after` for the window, then spawn parallel child sessions on a fast mode (`fast`/`lite`), each taking a slice of the candidate session ids. Each child reads its slice via `devin_session_events`/`get_messages`, skips the current session plus obvious noise (child, eval, and test sessions), Each returns the same schema, one block per chat: topic, the user's goal, decisions, open threads, struggles and corrections, and artifacts (PRs, tickets, branches), each citing the chat UUID. For one or two chats, skip the fan-out and search directly. The raw transcripts stay in the subagents. The main thread gets only their findings. Pick each subagent's reasoning level for the job, per the Subagents section of the **poteto-mode** skill.
-4. Sweep the shared record whenever the topic names a feature, file, subsystem, area, or bug. This is the default, not a judgment call, and "my work on X" does not exempt it. Spawn one investigator subagent per source, in agent mode because readonly strips MCP access, and ask each "what's the current state, what's been tried and didn't hold, and what are users still reporting". Run them in parallel with the chat-history mining. Null results are findings. Skip an unavailable MCP and say so. Fold what comes back into the brief. Skip this step only for pure activity recall with no named target ("what did I do this week"), where your own history and live state are the entire answer.
-5. Verify against live state. Take the PRs, branches, and tickets that the mining and the sweep surfaced and check them with `git`, `gh`, and `git_view_pr`. When the answer hinges on what an agent actually did (the tools it ran, files it read, errors it hit), read the full event stream with `devin_session_events` `action="details"`, not a summary.
-6. Write the brief to the contract below. Group by thread. Stay on the named topic.
+One specific prior chat to resume is the `session-pickup` playbook, not this skill. Turning habits into a durable skill is `automate-me`. A human-readable summary of your work is a different task. Recall loads working context across recent chats before acting. If the user already gave a full state capsule with paths, branch, and the change, use it and skip the mining.
 
-## Output contract
+## 2. Lock scope
 
-Lead with the capsule, then the thread status, then the problems, then the next move. Deeper detail goes below or gets cut.
+Pin the window, the topic if named, and the workspace. "Recent" is a real range, default the last 7 days. Default the workspace to the active one. State the scope back. Never read another project's transcripts without being asked. Never quietly turn "all" into "recent N".
+
+## 3. Choose history lanes
+
+Read the execution router at `skills/poteto-mode/references/execution-router.md`. Recall can use two history sources:
+
+- **Local Desktop history.** Use the read-only adapter at `<plugin-root>/scripts/local_sessions.py`. It reads `~/.local/share/devin/cli/sessions.db` or the platform equivalent, probes the schema, filters to the requested workspace and time window, and never writes to the database. Parent-folder sessions are excluded unless the caller explicitly passes `--include-parent-workspaces`; cross-project history requires `--all-workspaces`.
+- **Cloud history.** Only in a `cloud-native` session: direct `devin_session_search`, `devin_session_interact`, and `devin_session_events`. Local sessions do not read cloud history at all; recall there is local-only by design.
+
+Treat the local database schema as private and unstable. If the adapter returns anything other than `schema-probed`, fall back to `devin list --format json` when the CLI is authenticated, plus user-supplied exports. Mark event-level local evidence unavailable.
+
+## 4. Mine the in-scope history
+
+Start with local history when running in Devin Desktop:
+
+```bash
+python3 <plugin-root>/scripts/local_sessions.py search \
+  --query "<topic keywords>" \
+  --days <window> \
+  --workspace "$PWD" \
+  --limit 10
+```
+
+Use several short queries when the topic has synonyms, file names, PR names, or product names. Do not use `--all-workspaces` unless the user explicitly asked for cross-project recall.
+
+When a cloud lane is available, also search cloud history for the same window and workspace. Label every result by source: `local` or `cloud`. Merge duplicates when a session appears in both.
+
+For one or two candidate chats, read them directly. For more, fan out across slices using the lane selected by the execution router. Each mining worker reads only its assigned sessions, skips the current session plus obvious noise, and returns one block per chat: topic, the user's goal, decisions, open threads, struggles and corrections, and artifacts, each citing the session id. Raw transcripts stay in workers. The main thread gets only findings. Pick worker cost per the Subagents section of **poteto-mode**.
+
+## 5. Sweep the shared record
+
+Whenever the topic names a feature, file, subsystem, area, or bug, sweep the shared record. This is the default, not a judgment call, and "my work on X" does not exempt it.
+
+Spawn one investigator per available source, in parallel with history mining when possible. Ask each: what is the current state, what has been tried and did not hold, and what are users still reporting. Null results are findings. Skip an unavailable source and say so. Skip this step only for pure activity recall with no named target.
+
+## 6. Verify against live state
+
+Take the PRs, branches, tickets, and incidents that mining surfaced and check them with local `git` and `gh` when available. In cloud lanes, cloud PR and review tools may add live state that local `gh` cannot. When the answer hinges on what an agent actually did, read the detailed event stream through the same lane that owns the session, not a summary.
+
+## 7. Write the brief
+
+Lead with the capsule, then thread status, then problems, then the next move. Deeper detail goes below or gets cut.
 
 - **Capsule.** At most 5 bullets. What this work is and where it stands overall.
-- **Threads.** One line each, prefixed with exactly one status tag: `[merged #N]`, `[open PR #N]`, `[in flight <branch>]`, `[verified, uncommitted]`, `[reverted #N]`, or `[planned, not started]`. A thread with no tag is not done yet, so tag it.
-- **Problems.** At most 5, the recurring ones. Include the symptoms users keep reporting and any fix that shipped and was reverted, so the next attempt starts where the last one failed.
+- **Threads.** One line each, prefixed with exactly one status tag: `[merged #N]`, `[open PR #N]`, `[in flight <branch>]`, `[verified, uncommitted]`, `[reverted #N]`, or `[planned, not started]`.
+- **Problems.** At most 5 recurring problems. Include symptoms users keep reporting and any fix that shipped and was reverted.
 - **Next move.** The single most useful next action, concrete.
 
-An adjacent feature or ticket stays out unless it blocks this one. When the capsule and thread lines outgrow a screen, cut detail before you cut threads. Write the brief through the **unslop** skill, cite chat findings by UUID and shared-record findings by their source (PR #, ticket ID, chat permalink, error-tracker issue), and sanitize private context before any public output.
+An adjacent feature or ticket stays out unless it blocks this one. When the capsule and thread lines outgrow a screen, cut detail before cutting threads. Write through the **unslop** skill. Cite local findings by local session id, cloud findings by cloud session id, and shared-record findings by source. Sanitize private context before any public output.
 
 **Reply:** the brief, to the contract above.

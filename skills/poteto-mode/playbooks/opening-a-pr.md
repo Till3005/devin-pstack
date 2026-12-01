@@ -6,4 +6,10 @@ Work from a git worktree off trunk, and keep unrelated work out of it. Rebase in
 
 Title: `type(scope): subject`, naming a real symbol when one carries the change. Body: a one-minute briefing under 40 lines with these `##` headings in order, dropping empty ones: `## Why`, `## What changed`, `## Scope`, `## Tradeoffs` (only rejected alternatives a reviewer would otherwise ask about), `## Blast Radius`, `## Verification`.
 
-Stack follow-ups by base branch. Open PRs ready: `git_create_pr` with `draft: false` (after `fetch_pr_template`), or `gh pr create` without `--draft`. On GitHub, register a true patch series with `git_stack` `create` once each PR's base is the head of the PR below it. Opening a PR does not start a babysit.
+Use the lane that owns the checkout:
+
+- In `cloud-native`, open ready PRs with the direct PR tools or `gh`, never as drafts. On GitHub, register a true patch series with `git_stack` `create` once each PR's base is the head of the PR below it.
+- In `cloud-native`, a cloud child can own cloud-specific stack registration. Do not pretend the local parent has direct `git_stack`; route that work through the cloud child.
+- In `local-full` or the local parent session, use `gh pr create` without `--draft`. Local `gh` is full parity for opening and updating PRs. It is not live takeover or automatic stack management.
+
+Opening a PR does not start a babysit.

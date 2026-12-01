@@ -1,12 +1,39 @@
 # Changelog
 
+All notable changes to this port. Since 1.0.0, versioning follows the port rather than upstream pstack; older entries retain their upstream-tracking `+devin.N` names.
+
+## [1.1.0]
+
+### Added
+- Full-local architecture: `cloud-native` for cloud sessions, `local-full` for every local session, `blocked` reserved for physical impossibilities (lid-closed execution, Windows coverage). No cloud dependency in any local lane.
+- Plug-and-play tiering: everything inside a Desktop session works at install time; launchd-based unattended execution is an enhancement that activates when CLI auth is detected and degrades to session-scoped operation otherwise.
+- Local durability layer (`scripts/local_schedule.py`): launchd jobs running `caffeinate devin -r <session> -p` headlessly.
+- Isolation ladder: git worktrees by default, seatbelt sandbox or Docker containers for stronger isolation; Docker doubles as Linux fleet lanes.
+- Local execution router (`scripts/route_execution.py`), runtime probes, plugin validator, CI validation workflow, and a read-only local session memory adapter.
+- `reframe` skill ported from upstream; upstream `statechart` synced to the Lean-4-capable TypeScript toolchain.
+- Docs: `docs/harness/local.md`, `docs/harness/cli-auth.md` (three-path login diagnosis), devlog in `docs/devlog/`.
+
+### Changed
+- `poteto-mode`, `swarm`, `arena`, `interrogate`, `how`, and `no-comments` fan out through `run_subagent` locally with per-writer isolation.
+- `setup-pstack` separates cloud agent modes from local subagent profiles.
+- Autopilot, babysit, autonomous-run, benny, fleet, and PR playbooks use local launchd scheduling, gh loops, and Docker lanes; they never block on missing cloud access.
+
+### Removed
+- The `cloud-via-mcp` lane and the `.mcp.json` declaration. Local sessions do not proxy cloud control.
+
+## [1.0.0]
+
+Release-ready. Version resets from the upstream-tracking scheme (`0.15.44+devin.N`); the port base remains pstack 0.15.44, noted here for future upstream syncs.
+
+### Fixed
+- `worktree-audit.sh` dropped the dead `~/.cursor` transcript fallback (pure Devin port; `.devin` path is the only location).
+- `statechart` script package renamed `@cursor-skill/*` → `@devin-pstack/statechart`.
+
 ## [0.15.44+devin.4]
 
 ### Fixed
 - **Critical**: removed `disable-model-invocation: true` from all 57 skill manifests. On Cursor this made skills user-invocable only; on Devin it makes them unreachable entirely (not invocable by the model OR by name). Verified live: after install only 4 of 61 skills were callable. Name-mention invocation (`/swarm`, "use interrogate") is Devin's equivalent of Cursor's slash commands, so all skills must remain invocable.
 
-
-All notable changes to this port. Versioning follows upstream pstack; port revisions are marked with `+devin.N`.
 
 ## [0.15.43+devin.3]
 
@@ -37,11 +64,3 @@ All notable changes to this port. Versioning follows upstream pstack; port revis
 - Initial deep port of [pstack](https://github.com/cursor/plugins/tree/main/pstack) v0.15.43 to Devin.
 - `plugin.json` (agent-plugins.org schema), MIT license retained, upstream attribution.
 - 61 skills, 2 agent briefs, benny automation pack, 10-part guide.
-
-## [1.0.0]
-
-Release-ready. Version resets from the upstream-tracking scheme (`0.15.44+devin.N`); the port base remains pstack 0.15.44, noted here for future upstream syncs.
-
-### Fixed
-- `worktree-audit.sh` dropped the dead `~/.cursor` transcript fallback (pure Devin port; `.devin` path is the only location).
-- `statechart` script package renamed `@cursor-skill/*` → `@devin-pstack/statechart`.

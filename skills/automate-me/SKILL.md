@@ -7,13 +7,13 @@ description: "Use for \"automate me\", \"create/update/refresh my -mode skill\",
 
 A guided flow for turning the user's working conventions into a skill agents will follow. The output is one `-mode` skill tailored to them (e.g. `jay-mode`, `priya-mode`).
 
-This skill orchestrates three passes: an inline mining pass (see step 1), hand-authoring of the SKILL.md (Devin loads `.devin/skills/` project skills and `~/.devin/skills/` personal ones; `manage_plugin` `kind=skill` covers plugin scope), and the **unslop** skill (prose discipline). It sequences them. It doesn't replace them.
+This skill orchestrates three passes: an inline mining pass (see step 1), hand-authoring of the SKILL.md (Devin loads `.devin/skills/` project skills and `~/.config/devin/skills/` personal local skills; cloud or plugin scope uses the owning lane's plugin management mechanism), and the **unslop** skill (prose discipline). It sequences them. It doesn't replace them.
 
 ## Flow
 
 ### 0. Check for an existing skill
 
-Look recursively for `.devin/skills/**/*-mode/SKILL.md` and `~/.devin/skills/*-mode/SKILL.md` matching the user's handle. Mode skills can live in a personal category directory (`.devin/skills/<handle>/`), not only at the top level. If one exists, confirm intent with `the structured question tool` (unless they already said "update my skill" or similar):
+Look recursively for `.devin/skills/**/*-mode/SKILL.md` and `~/.config/devin/skills/**/*-mode/SKILL.md` matching the user's handle. Mode skills can live in a personal category directory (`.devin/skills/<handle>/`), not only at the top level. If one exists, confirm intent with `the structured question tool` (unless they already said "update my skill" or similar):
 
 - Update the existing skill (default for repeat runs)
 - Start fresh (rare, ask why before doing it)
@@ -25,9 +25,16 @@ Update mode changes the rest of the flow:
 
 ### 1. Mine their history
 
-Locate this user's recent sessions before fanning out. Use `devin_session_search` filtered by `user_ids` (the session owner's id from the identity block) and `created_after`, and scope to this repo via `repos` when the skill is project-bound. Do not mine sessions that belong to other users or other projects — that crosses privacy boundaries.
+Choose history lanes before fanning out, per `skills/poteto-mode/references/execution-router.md`.
 
-Survey recent agent conversations within that scope for recurring patterns. Run multiple parallel subagents across slices of history (e.g. last 2-4 weeks, split into 3 slices so each has enough material). Pick each subagent's reasoning level for the job, per the Subagents section of the **poteto-mode** skill. Each slice mining child reads its assigned sessions via `devin_session_events` (`search` then `details`), looks for the signals below, and returns a short structured list of patterns it saw with evidence pointers (session ids). Default signals worth hunting:
+- In Devin Desktop, mine local history through `<plugin-root>/scripts/local_sessions.py search`, scoped to this workspace and the requested time window.
+- In a `cloud-native` session, use direct `devin_session_search` filtered by the session owner's user id and `created_after`, scoped to this repo when the skill is project-bound.
+- In a `cloud-native` session, use the owning lane's session search and event tools.
+- Without a cloud lane, cloud history is unavailable. Without a schema-probed local adapter, local event-level history is unavailable. Say which evidence source is missing instead of treating it as empty.
+
+Do not mine sessions that belong to other users or other projects. That crosses privacy boundaries.
+
+Survey recent agent conversations within scope for recurring patterns. Run parallel workers across slices of history, usually the last 2-4 weeks split into three slices. Pick each worker's reasoning level for the job per the Subagents section of the **poteto-mode** skill. In the `local-full` lane use read-only profiles and export only the assigned session slices to private worker input. In cloud lanes each slice worker reads assigned sessions through the owning cloud lane. Each worker returns patterns with evidence pointers, using session ids rather than pasted transcripts. Default signals worth hunting:
 
 - Response preferences (length, tone, format, "dumb it down" corrections)
 - Delegation habits (subagents, models, specialized workflows, parallelism)
@@ -65,7 +72,7 @@ The **poteto-mode** skill shows the shape. Read it for granularity. Don't copy i
 
 Author the `SKILL.md` file directly. Placement:
 
-- Path: preserve an existing mode skill's category. For a new mode, use `.devin/skills/<handle>/<handle>-mode/SKILL.md` when the repo has an established personal category for that handle. Otherwise default to `.devin/skills/<handle>-mode/SKILL.md` in the project (or `~/.devin/skills/<handle>-mode/` if the user prefers a personal skill).
+- Path: preserve an existing mode skill's category. For a new mode, use `.devin/skills/<handle>/<handle>-mode/SKILL.md` when the repo has an established personal category for that handle. Otherwise default to `.devin/skills/<handle>-mode/SKILL.md` in the project (or `~/.config/devin/skills/<handle>-mode/` if the user prefers a personal local skill).
 - Handle: the user's first name or chosen identifier.
 - Frontmatter `description`: trigger on their name + `/<handle>-mode` + "work in their style", not on generic keywords like "write code" or "review PR".
 - Frontmatter formatting: standard SKILL.md YAML. Keep `description` as one YAML scalar. Quote it or use `description: >-` with indented continuation lines when punctuation or wrapping requires it.

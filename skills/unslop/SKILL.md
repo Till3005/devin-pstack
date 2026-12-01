@@ -1,6 +1,6 @@
 ---
 name: unslop
-description: Cut AI tells from any writing.
+description: Cut AI tells from any writing. Use for /unslop or before publishing agent-written text.
 ---
 
 # Unslop

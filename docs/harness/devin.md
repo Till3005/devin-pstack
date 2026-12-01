@@ -1,60 +1,97 @@
 # Devin harness notes
 
-pstack was written for Cursor. On Devin, skills keep their names — call them by name (`poteto-mode`, `unslop`, `deslop`, ...) or ask the agent to work in "poteto mode". Read this file once, then map Cursor names with the tables below. `<pstack>` means the folder holding `skills/` and `docs/` — installed plugins live under your Devin plugin store; you can also `git clone` this repo and read files directly.
+pstack was written for Cursor. devin-pstack keeps the user-facing skill names but routes execution through the capabilities that exist in the current Devin surface. Read this file once, then use the execution router for detailed lane rules: `skills/poteto-mode/references/execution-router.md`.
+
+## Execution lanes
+
+| Lane | Where it runs | What it means |
+| --- | --- | --- |
+| `cloud-native` | Inside a Devin Cloud session | Direct cloud orchestration tools are available. Behavior is unchanged from a cloud session. |
+| `local-full` | Devin Desktop or CLI locally | Everything runs locally: fan-out, durability, PR loops, isolation, automations, recall. No cloud dependency. |
+| `blocked` | Any surface | Physical impossibility or a cloud-resident resource. The skill stops before side effects and names the unlock. |
+
+There is no lane that proxies cloud control from a local session. Local sessions never depend on cloud access.
 
 ## Install
 
-Tell Devin in any session: **"install the plugin from `github.com/Till3005/devin-pstack`"** — Devin loads `plugin.json` + `skills/` from the repo root and the skills appear in your catalog. For every member of an org, install at account scope.
+For normal use, tell Devin:
+
+```text
+install the plugin from github.com/Till3005/devin-pstack
+```
+
+For local authoring, clone the repository and run:
+
+```bash
+devin plugins install --local /path/to/devin-pstack
+```
+
+A local folder install is linked, so edits apply to the next session. Managing plugins through the CLI requires the CLI to be signed in; installing through the Desktop app does not.
+
+The plugin carries both manifests:
+
+- `.devin-plugin/plugin.json` for Devin's native plugin format.
+- root `plugin.json` for Agent Plugins compatibility.
+
+The validator fails when shared fields drift.
 
 ## Spawning delegates
 
-| Cursor | Devin |
-|---|---|
-| Task subagent / `poteto-agent` | A Devin **child session** (`devin_session_create`). Put `agents/poteto-agent.md`'s body into the child's prompt, plus the `poteto-mode` skill name and this repo path. One fresh child per task; resume via `devin_session_interact` message only in the cases the Subagents section names. |
-| Cloud subagent | Child sessions already run on their own VM — that *is* the isolation. |
-| `/in-cloud` prefix | Unneeded — say "spawn a child session for this". |
+| Cursor | Devin Cloud | Devin Desktop local |
+| --- | --- | --- |
+| Task subagent / `poteto-agent` | Cloud child session | `run_subagent` with `devin-pstack:poteto-agent` or a configured local profile |
+| Cloud subagent | Native cloud child session | Not applicable locally; local subagents fill the role |
+| Same-machine helper | Not the default | `run_subagent` foreground or background |
+
+Local background subagents cannot request new permission. Use foreground for writers unless permissions were preflighted. Every writer gets its own git worktree or private output directory.
+
+## Isolation ladder (local)
+
+1. **Git worktree** — default for every writer. Zero extra dependencies.
+2. **Seatbelt sandbox** — `--sandbox` on headless CLI workers, macOS-only process isolation.
+3. **Docker container** — when the task needs dependency, port, or filesystem isolation, or a Linux environment. Probe `docker info` first; degrade gracefully when absent.
 
 ## Modes and models
 
-| Cursor | Devin |
-|---|---|
-| `model:` slug in agent frontmatter | Devin **agent modes**: Normal, Fast, Fusion, Lite, Ultra, Ultra Fast. Map poteto roles: code delegates → Normal/Fast, judgment/judge panels → Ultra/Fusion, verification lanes → Normal. Pass the mode at spawn, not a model name. |
-| Custom Mode (skill pinned per turn) | Plugin skills stay available every turn automatically; ask once to "work in poteto mode" and cite it in kickoff prompts. |
-| `/deslop`, `/control-ui`, `/control-cli` from cursor-team-kit | Bundled here as `deslop`, `control-ui`, `control-cli` skills (Devin-native rewrites). |
+Cloud agent modes and local model ids are different domains.
 
-## Loops and overnight work
+| Cursor | Cloud lane | Desktop local lane |
+| --- | --- | --- |
+| `model:` slug or effort name | `devin_mode`: `ultra`, `fusion`, `normal`, `fast`, `fast-ultra`, `lite` | Custom subagent profile `model`, or default subagent model |
+| Role mapping | `cloud_modes` in `~/.devin/rules/pstack-models.md` | `local_profiles` in the same rule |
 
-| Cursor | Devin |
-|---|---|
-| `/loop` wake mechanism | `devin_reminder_manage` (self-wake on a schedule) or a Devin **automation** (`devin_automation_manage`) for recurring/event-driven runs. |
-| Cursor Project / persistent coordinator | A long-running Devin session or a Bot owns the plan; it spawns child sessions per work unit. |
-| Cursor Automations (benny) | Recreate via `devin_automation_manage` — the benny prompts in `automations/benny/templates/` are reusable verbatim as automation session prompts. |
+`run_subagent` takes a profile, not `devin_mode`. `/setup-pstack` writes the two sections separately.
 
-## Files and state
+## Memory and recall
 
-| Cursor | Devin |
-|---|---|
-| `~/.cursor/rules/pstack-models.mdc` | `~/.devin/rules/pstack-models.md`, or a Devin **rule** in your plugin store. |
-| `.cursor/skills/`, `~/.cursor/skills/` | `.devin/skills/`, plugin skills via `manage_plugin`. |
-| Transcripts in `~/.cursor/projects/...` | Session history via `devin_session_interact` / `devin_session_events`. |
+| Cursor | Cloud lane | Desktop local |
+| --- | --- | --- |
+| Transcript globbing | Cloud session search, messages, and events | Read-only local session database adapter |
+| Session resume | Cloud session details and events | `scripts/local_sessions.py get` after schema probing |
+| Cross-session habit mining | Cloud session search/events | Local session search, workspace-scoped |
+
+The local adapter opens `~/.local/share/devin/cli/sessions.db` read-only, filters to the requested workspace and time window, and treats the schema as unstable internal data. It never writes to the database.
 
 ## PR and verification loops
 
-| Cursor | Devin |
-|---|---|
-| Babysit a PR | `git_take_over_pr` + `git_pr_checks` for live CI/comment wakeups. |
-| Verifier driving the app | `control-ui` / `control-cli` skills, or hand off to Devin's testing agent for recorded proof. |
+| Need | Cloud lane | Local lane |
+| --- | --- | --- |
+| Open or update a PR | `gh` or git tools | `gh` — full parity |
+| Interactive PR status | `git_pr_checks` and friends | `gh` polling during the open turn |
+| Unattended PR watching | Live takeover notifications | launchd watcher resuming the session headlessly; degrades to in-session loop without CLI auth |
+| Review triage | Devin Review | `gh api` review comments + local triage |
+| Cross-platform verification | Cloud platform lanes | macOS native + Linux in Docker; Windows is a stated coverage gap |
 
-## Where Devin exceeds Cursor for pstack
+## Durable work and automations
 
-Native advantages worth leaning on:
+Cloud sessions use `devin_reminder_manage` and `devin_automation_manage` as before. Local sessions use the launchd durability layer: `scripts/local_schedule.py` installs jobs that run `caffeinate devin -r <session> -p` headlessly. Two physical limits are honest and permanent: a sleeping or powered-off Mac runs nothing, and CLI auth is a one-time activation step without which unattended modes degrade to session-scoped operation.
 
-- **True VM isolation per subagent** — each `devin_session_create` child gets its own machine and checkout; no shared-worktree hazards, no cross-lane file races.
-- **Cross-platform fan-out** — the `fleet` playbook verifies a change on `windows`/macOS/linux children in one fan-out; Cursor cloud agents have no platform axis.
-- **Live PR wakeups, no polling** — `git_take_over_pr` streams comments, CI changes, and pushes into the session; `git_pr_checks` waits in-turn. Replaces Cursor's `watch-pr` script polling under `/loop`.
-- **Devin Review triage loop** — `devin_review_manage` verdicts post to the PR via `end_triage`; a structured upgrade over Bugbot comment scraping.
-- **Dynamic workflows** — `run_workflow` scripts fan out ≥5 lanes with journals and resume; survived restarts out of the box.
-- **Durable automations** — `devin_automation_manage` triggers on schedule/webhook/Slack/GitHub/Linear/Jira with human approval cards; benny ports onto this directly.
-- **Environment snapshots + blueprint testing** — `devin_blueprint_test` verifies setup in a clean VM; `update_environment_config` persists it.
-- **Session search and insights** — `devin_session_search`/`devin_session_insights` find and analyze prior runs; richer than transcript globbing.
-- **Boards, billing tags, oncall** — Devin Boards claim tickets for child sessions; billing tags attribute cost; oncall responders triage Slack/PagerDuty.
+## Where Devin Cloud still exceeds local Desktop
+
+- Lid-closed and powered-off durability. This is a hardware fact, not a feature gap.
+- Windows platform verification from a Mac.
+- Outpost pools and very large fan-out beyond one machine's resources.
+- Dynamic workflows with journal and resume.
+- Devin Review as a product (local triage is `gh`-based and functionally equivalent for review comments).
+
+Everything else in the pstack workflow has a local implementation.

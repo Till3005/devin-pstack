@@ -53,7 +53,7 @@ Commit it only when the work is ambitious enough that a reviewer needs the trail
 
 ## Audit the log against the transcript
 
-At the end of the run, before handing back, check the log told the truth. Read this session's own event stream via `devin_session_events` (`action="search"`/`"details"` on your session id) — not another user's or project's sessions. Walk this run's rows against what actually happened. Each stretch of them begins at one of this run's `start` rows, or at the first row if this run created the log, and ends at the next `start` row of another run:
+At the end of the run, before handing back, check the log told the truth. Read this session's own event evidence through the owning lane, never another user's or project's sessions. In a `cloud-native` session use direct `devin_session_events` (`action="search"`/`"details"` on your session id). In a `local-full` Desktop session use the read-only local session adapter when it can schema-probe this session; otherwise audit against the visible transcript and mark event-level evidence unavailable. Walk this run's rows against what actually happened. Each stretch of them begins at one of this run's `start` rows, or at the first row if this run created the log, and ends at the next `start` row of another run:
 
 - Check that every row maps to a real decision or action.
 - Check that each row's evidence resolves and shows what the row claims.
@@ -63,7 +63,7 @@ Correct the log, not the story. The audit never edits or removes a row, even an 
 
 ## Cross-model review of the trail
 
-Before handing back, spawn a child session on a different agent mode than the one that did the work. Self-review is not a substitute. The child reads the audit trail and the run's event stream, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky. Pick each subagent's reasoning level for the job, per the Subagents section of the **poteto-mode** skill.
+Before handing back, spawn a reviewer in an available lane, preferably on a different cloud agent mode or local profile than the one that did the work. Self-review is not a substitute. In cloud lanes spawn a child session; in the `local-full` lane use a fresh local subagent and say when model diversity is unavailable. The reviewer reads the audit trail and the run's available event evidence, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky. Pick each worker's reasoning level for the job, per the Subagents section of the **poteto-mode** skill.
 
 - Decisions logged with weak or absent evidence.
 - Verification steps skipped or claimed without proof in the transcript.
