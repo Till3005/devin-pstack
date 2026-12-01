@@ -6,7 +6,7 @@
 export HTTPS_PROXY=http://127.0.0.1:7897  # Clash Verge default mixed port
 ```
 
-With it: `devin auth status` → Logged in; `devin models list` → full SWE-2.1 family; `devin --print "..." --model swe-2-1-low` → real headless execution verified end-to-end (`HEADLESS-OK`). The "paid plan required" server response was accurate for the lightning/paid tiers but the standard SWE-2.1 family is marked Free and runs.
+With it: `devin auth status` → Logged in; `devin models list` → full SWE-2.1 family; `devin --print "..." --model swe-2-1-low` → real headless execution verified end-to-end (`HEADLESS-OK`). The full unattended chain is verified: a launchd job installed by `scripts/local_schedule.py` fired within 20 seconds, woke a headless session with the proxy baked into the runner, and the model produced the exact file side effect (`LAUNCHD-E2E-OK`). The "paid plan required" server response was accurate for the lightning/paid tiers but the standard SWE-2.1 family is marked Free and runs.
 
 Two further gates for headless operation, both solved:
 1. **Workspace trust**: headless refuses untrusted directories. Establish trust once by starting `devin` interactively in the directory and confirming the trust prompt (the `respect_workspace_trust` config key does not take effect in either top-level or `devin`-nested placement — interactive trust is the working path).
