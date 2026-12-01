@@ -1,3 +1,21 @@
+# CLI auth: SOLVED — it was the proxy all along
+
+**2026-12-01 resolution**: every auth failure in this document traced to one root cause — the machine's TUN-mode proxy (Clash Verge, fake-ip `198.18.x.x`) routing Devin domains DIRECT. The fix is one environment variable:
+
+```bash
+export HTTPS_PROXY=http://127.0.0.1:7897  # Clash Verge default mixed port
+```
+
+With it: `devin auth status` → Logged in; `devin models list` → full SWE-2.1 family; `devin --print "..." --model swe-2-1-low` → real headless execution verified end-to-end (`HEADLESS-OK`). The "paid plan required" server response was accurate for the lightning/paid tiers but the standard SWE-2.1 family is marked Free and runs.
+
+Two further gates for headless operation, both solved:
+1. **Workspace trust**: headless refuses untrusted directories. Establish trust once by starting `devin` interactively in the directory and confirming the trust prompt (the `respect_workspace_trust` config key does not take effect in either top-level or `devin`-nested placement — interactive trust is the working path).
+2. **Proxy env in launchd**: launchd jobs do not inherit shell environment, so `scripts/local_schedule.py` payloads on proxy-dependent machines must export `HTTPS_PROXY`/`HTTP_PROXY` inside the runner script or the wake will fail on network. See the playbook notes.
+
+The earlier investigation below is kept for reference — its per-flow detail is accurate, but the root-cause conclusion (account-system mismatch, paid-plan wall) is superseded.
+
+---
+
 # CLI authentication: diagnosis and decision guide
 
 This page records the full diagnosis of Devin CLI authentication on a
