@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import os
 import sys
 from pathlib import Path
 
@@ -208,7 +209,12 @@ def validate_cloud_reference_routing(errors: list[str], warnings: list[str]) -> 
 
 def validate_secrets(errors: list[str]) -> None:
     skip_parts = {'.git', 'node_modules'}
-    for path in sorted(ROOT.glob('**/*')):
+    candidates = []
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        dirnames[:] = [d for d in dirnames if d not in skip_parts]
+        for filename in filenames:
+            candidates.append(Path(dirpath) / filename)
+    for path in sorted(candidates):
         if not path.is_file() or any(part in skip_parts for part in path.parts):
             continue
         if path.suffix.lower() not in {'.md', '.json', '.py', '.sh', '.txt', '.tsv', '.yaml', '.yml'}:
