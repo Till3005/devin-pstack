@@ -78,3 +78,10 @@ This is the second time the swarm caught what sequential review missed
 own install design). The pattern is becoming the strongest argument for
 the tool: adversarial parallel coverage finds contradiction classes that
 linear attention skips.
+
+## Update: shipped
+
+PR #1 merged to main (`8056977`) with CI green. The managed plugin path is
+now live for Cloud and webapp installs; the symlink path serves Desktop
+and CLI. Branch cleaned up. Final state: 62 skills + 2 subagent profiles,
+`install_local.sh --status` reports `linked=62 missing=0 stale=0`.
