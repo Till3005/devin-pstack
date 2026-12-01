@@ -207,6 +207,79 @@ def validate_cloud_reference_routing(errors: list[str], warnings: list[str]) -> 
             errors.append(f'{rel(path)} references cloud tools without lane routing language: {", ".join(hits)}')
 
 
+RETIRED_LANES = ('cloud-via-mcp', 'local-subagent')
+# Docs that legitimately name retired lanes as history.
+LANE_HISTORY_ALLOWLIST = {
+    'docs/harness/local-parity-masterplan.md',
+    'docs/harness/local-full-revision.md',
+    'CHANGELOG.md',
+}
+
+
+def validate_lane_names(errors: list[str]) -> None:
+    scan_roots = [ROOT / 'skills', ROOT / 'automations', ROOT / 'docs' / 'guide', ROOT / 'README.md']
+    files: list[Path] = []
+    for root in scan_roots:
+        if root.is_file():
+            files.append(root)
+        elif root.is_dir():
+            files.extend(sorted(root.rglob('*.md')))
+    for path in files:
+        relpath = rel(path)
+        if relpath in LANE_HISTORY_ALLOWLIST or relpath.startswith('docs/devlog/'):
+            continue
+        if relpath.endswith('execution-router.md'):
+            continue  # negations of retired lanes are intentional there
+        try:
+            text = read(path)
+        except UnicodeDecodeError:
+            continue
+        for lane in RETIRED_LANES:
+            if lane in text:
+                errors.append(f'{relpath} references retired lane {lane}; canonical lanes are cloud-native/local-full/blocked')
+
+
+def validate_script_references(errors: list[str]) -> None:
+    pattern = re.compile(r'scripts/([a-z0-9_]+\.(?:py|sh))\b')
+    fence = re.compile(r'```.*?```', re.DOTALL)
+    for skill_md in sorted((ROOT / 'skills').rglob('*.md')):
+        try:
+            text = fence.sub('', read(skill_md))
+        except UnicodeDecodeError:
+            continue
+        skill_root = skill_md.parent
+        # walk up to the skill directory (the one containing SKILL.md or the playbooks/references parent)
+        while skill_root.name in ('playbooks', 'references') and skill_root.parent != ROOT:
+            skill_root = skill_root.parent
+        for match in sorted(set(pattern.findall(text))):
+            candidates = [
+                skill_root / 'scripts' / match,
+                ROOT / 'scripts' / match,
+            ]
+            if not any(c.exists() for c in candidates):
+                errors.append(f'{rel(skill_md)} references scripts/{match} which resolves nowhere (skill-local or repo-root)')
+
+
+def validate_router_md_consistency(errors: list[str]) -> None:
+    md_path = ROOT / 'skills' / 'poteto-mode' / 'references' / 'execution-router.md'
+    yaml_path = ROOT / 'skills' / 'poteto-mode' / 'references' / 'execution-router.yaml'
+    if not md_path.exists() or not yaml_path.exists():
+        return
+    md_text = read(md_path)
+    lanes = {'cloud-native', 'local-full', 'blocked'}
+    table_rows = set(re.findall(r'^\| `([a-z-]+)` \|', md_text, re.MULTILINE))
+    missing = lanes - table_rows
+    extra = table_rows - lanes - {'Lane'} if table_rows else set()
+    if missing:
+        errors.append(f'execution-router.md lane table missing lanes: {sorted(missing)}')
+    if extra:
+        errors.append(f'execution-router.md lane table has non-canonical lanes: {sorted(extra)}')
+    # the yaml lane keys must match the canonical set exactly
+    yaml_lanes = set(re.findall(r'^  ([a-z-]+):\s*$', read(yaml_path), re.MULTILINE))
+    if yaml_lanes != lanes:
+        errors.append(f'execution-router.yaml lane keys drifted: {sorted(yaml_lanes)} vs {sorted(lanes)}')
+
+
 def validate_secrets(errors: list[str]) -> None:
     skip_parts = {'.git', 'node_modules'}
     candidates = []
@@ -239,6 +312,9 @@ def main() -> int:
     validate_skills(errors, warnings)
     validate_agents(errors, warnings)
     validate_execution_router(errors)
+    validate_router_md_consistency(errors)
+    validate_lane_names(errors)
+    validate_script_references(errors)
     validate_markdown_links(errors)
     validate_cloud_reference_routing(errors, warnings)
     validate_secrets(errors)
