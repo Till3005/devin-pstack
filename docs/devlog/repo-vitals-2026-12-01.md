@@ -13,13 +13,22 @@ against itself. Method and a postmortem note on worker isolation at the end.*
   push and PR. `probe_devin_local.py` and `probe_devin_mcp.py` remain
   untested (machine/network-dependent by design).
 
-## Dependency & security posture — STRONG
+## Dependency & security posture — ADEQUATE, hardened during audit
 
-- **Zero third-party dependencies.** Every script imports stdlib only
-  (argparse, sqlite3, plistlib, subprocess, urllib, ...).
-- Secrets scan clean: no hardcoded credentials; the only `token`
-  references are environment-variable reads in the MCP probe.
-- All 6 scripts executable; `.audit/` and credential paths gitignored.
+The deps worker's scan was deeper than a first pass and correctly rated
+the posture ADEQUATE, not STRONG, citing two real gaps:
+
+- `.gitignore` did not proactively exclude `.env`, `credentials.toml`,
+  `*.pem`, `*.key` — **fixed during this audit** and verified with
+  `git check-ignore`.
+- The vendored statechart toolchain carries one exact-pinned dev
+  dependency (`fast-check@4.5.3`, zero known vulnerabilities) without a
+  lockfile. Inherited verbatim from upstream; noted, not fixed, since
+  diverging would complicate future syncs.
+
+Confirmed clean: zero third-party Python dependencies, no live secrets
+in the worktree or `HEAD` (high-confidence binary-aware scan), all six
+scripts executable with correct shebangs, `.audit/` ignored.
 
 ## Documentation accuracy — ADEQUATE after repair
 
