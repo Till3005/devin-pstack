@@ -47,29 +47,17 @@ See [`docs/harness/devin.md`](docs/harness/devin.md) for the full adaptation tab
 
 ## Install
 
-In any Devin session, say:
+Pick your surface. Every path is zero-config after install: skills appear as bare slash commands (`/swarm`, `/poteto-mode`, ...) and work inside the session with nothing else to connect.
 
-```text
-install the plugin from github.com/Till3005/devin-pstack
-```
+| Surface | Install | Notes |
+| --- | --- | --- |
+| **Devin Desktop** | `bash scripts/install_local.sh` from a clone, or tell Devin: `install the plugin from github.com/Till3005/devin-pstack` | The script symlinks skills + subagent profiles into Devin's user scan paths — no CLI auth needed, edits apply live. The plugin route installs the GitHub release at account level. |
+| **Devin CLI** | Same `bash scripts/install_local.sh` | Same scan paths serve CLI sessions. Running sessions themselves requires CLI auth; installing skills never does. |
+| **Devin Cloud** | In the webapp, add the plugin from `github.com/Till3005/devin-pstack` | Cloud sessions load the managed plugin; cloud-native lane behavior is unchanged upstream semantics. |
+| **Webapp** | Same as Cloud — the webapp **is** where account plugins are managed | One click, org- or account-scoped. |
 
-For local authoring, clone the repository and run:
+Verify any local install: `devin skills list | grep swarm` and `bash scripts/install_local.sh --status`.
 
-```bash
-devin plugins install --local /path/to/devin-pstack
-```
-
-Then once, in a session:
-
-```text
-/setup-pstack
-```
-
-Devin namespaces plugin slash commands as `/devin-pstack:<skill>`. The docs use bare skill names for readability; if a bare command does not resolve in the slash menu, use the namespaced form such as `/devin-pstack:setup-pstack` or `/devin-pstack:poteto-mode`.
-
-`/setup-pstack` writes separate cloud and local execution mappings to `~/.devin/rules/pstack-models.md`: `cloud_modes` for Cloud agent modes and `local_profiles` for Desktop subagent profiles. After that, start work with `/poteto-mode`.
-
-Unattended local runs need one-time CLI auth (`devin auth login`) — Desktop sign-in does not cover the headless CLI. Everything else is local out of the box.
 
 ## Quick start
 
@@ -79,7 +67,7 @@ Unattended local runs need one-time CLI auth (`devin auth login`) — Desktop si
 | `/swarm refactor the auth layer` | Chooses local or cloud workers by capability, drains them, returns one report |
 | `/interrogate this design` | Multi-angle adversarial review before you commit to it |
 | `/deslop` | Strips agent slop (dead comments, hedged prose, churn) from the diff |
-| `/babysit PR 123` | Uses live cloud ownership when available, or honest `local-interactive` `gh` polling |
+| "babysit PR 123" | The babysit playbook (inside `/poteto-mode`): gh polling in the open turn, launchd watching unattended |
 | `/ketchup` | Plain-words recap of what changed since you last looked |
 
 ## What's inside
