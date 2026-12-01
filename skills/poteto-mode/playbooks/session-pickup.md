@@ -3,11 +3,11 @@
 **You own the resume point. Read the prior trail, do not redo it.**
 
 1. **Locate the prior trail.** Take the session id or URL the user hands you first. Otherwise search the correct history lane:
-   - In Devin Desktop, search local history with `<plugin-root>/scripts/local_sessions.py search`, scoped to the current workspace and the user's time window.
+   - In Devin Desktop, search local history with ``../scripts/local_sessions.py` search`, scoped to the current workspace and the user's time window.
    - In a `cloud-native` session, use direct `devin_session_search` with title keywords, `created_after`, and user filters.
    - In a `cloud-native` session, use direct cloud session search.
    Only read sessions for the same project. Do not mine other users' or unrelated sessions. A pushed branch or session URL also counts as the trail.
-2. **Read the trail through its owning lane.** For local sessions, use `<plugin-root>/scripts/local_sessions.py get --session-id <id>` after schema probing. For cloud sessions, read session details, structured output, summary, recent messages, then detailed events through direct cloud tools. Parse a long event stream in a worker and keep the reduced timeline in the main thread, per the **principle-guard-the-context-window** skill. If neither lane can read the session, use the execution router's blocked contract rather than guessing.
+2. **Read the trail through its owning lane.** For local sessions, use ``../scripts/local_sessions.py` get --session-id <id>` after schema probing. For cloud sessions, read session details, structured output, summary, recent messages, then detailed events through direct cloud tools. Parse a long event stream in a worker and keep the reduced timeline in the main thread, per the **principle-guard-the-context-window** skill. If neither lane can read the session, use the execution router's blocked contract rather than guessing.
 3. **Reconstruct operational state.** Identify the branch and worktree, what already landed (`git log`, `git diff` against the base), open todos, decisions made, and artifacts produced. The prior trail is authoritative input. Resist the bias to re-derive it.
 4. **Diff done versus pending.** Compare what shipped against what was planned, name the resume point, and do not rerun the prior repro or redo completed work. A "verify from scratch" pass treats the trail as untrustworthy when it is authoritative.
 5. **Route the remaining work.** Pick the verdict: continue execution, ship a finished recommendation, ratify or override a prior conclusion, or postmortem a failed run. The pickup playbook ends here. The routed playbook owns the rest.

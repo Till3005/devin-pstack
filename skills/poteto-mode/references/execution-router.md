@@ -12,6 +12,13 @@ Read this before any pstack skill spawns workers, schedules work, inspects memor
 
 There is no cloud-proxy lane. Local sessions never control cloud resources remotely.
 
+### Sub-modes of `local-full`
+
+The lane is always `local-full`; playbooks use two sub-mode labels to say how long work lives:
+
+- `local-interactive`: work happens during the open user turn — `gh` polling, in-session subagents.
+- `local-unattended`: work survives the turn end through launchd jobs resuming the session headlessly (`scripts/local_schedule.py`). Without CLI auth it degrades to session-scoped operation and says so.
+
 ## Detection
 
 1. Cloud orchestration tools directly available → `cloud-native`.

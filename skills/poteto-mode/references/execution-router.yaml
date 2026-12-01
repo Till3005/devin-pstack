@@ -13,6 +13,9 @@ lanes:
     pr_loops: gh
     memory: local-sessions-db
     fleet: macos-native-plus-linux-via-docker
+    sub_modes:
+      local-interactive: work happens during the open user turn with gh polling and in-session subagents
+      local-unattended: work survives the turn end via launchd jobs resuming the session headlessly; degrades to session-scoped when CLI auth is absent
   blocked:
     side_effects: forbidden
     only_for:
