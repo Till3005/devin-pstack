@@ -1,6 +1,10 @@
 <p align="center">
   <img src="assets/logo.png" width="180" alt="devin-pstack — an otter eating a sweet potato">
 </p>
+<img src="docs/media/promo.png" alt="devin-pstack — the verified release" width="720">
+
+[▶ 24s showcase video](docs/media/showcase.mp4)
+
 
 <h1 align="center">devin-pstack</h1>
 
