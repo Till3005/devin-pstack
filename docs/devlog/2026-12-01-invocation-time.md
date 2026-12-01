@@ -54,3 +54,23 @@ Three rounds, one shape: the system under review is never the system in
 use. The gap between them is where friction lives, and the only way to
 hunt it is to trace what actually happens at the moment someone types
 the command.
+
+## Addendum: the cloud surface, verified from the outside
+
+Cloud sessions can't be behaviorally tested without cloud access, but
+they are not unverifiable. Every cloud-lane tool name the skills
+reference — `devin_session_create`, `devin_session_search`,
+`devin_session_interact`, `devin_session_events`, `devin_reminder_manage`,
+`devin_automation_manage` — is confirmed against the official Devin MCP
+documentation, and the RRULE/UNTIL semantics the playbooks rely on match
+the documented API word for word. `devin_review_manage` sits behind
+"when available" guards in every usage, so even a name mismatch would
+degrade gracefully rather than break.
+
+The same documentation pass surfaced an upgrade the upstream design
+doesn't use: the MCP exposes a wait primitive that blocks until child
+sessions finish in a single call, where the playbooks currently pace
+coordination with reminder heartbeats. Correct but conservative. It's
+recorded as a noted enhancement in the harness doc, gated on behavioral
+verification in a real cloud session — the same standard of evidence
+everything else in this repo is held to.
