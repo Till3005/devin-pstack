@@ -32,7 +32,7 @@ Walk through what each line buys you:
 - "done means..." turns the goal into checks every iteration can run.
 - "fresh worktree off `<base>`" keeps the run from colliding with anything else you have open.
 - "don't ask me before committing" pre-answers the permission the agent would otherwise block on.
-- reminders or scheduled automations are cloud wake mechanisms, not a pstack skill. The [Autonomous run playbook](../../skills/poteto-mode/playbooks/autonomous-run.md) uses them to re-check the finish condition on events or a heartbeat. Without `cloud-native` or `local-full`
+- The wake mechanism is a durable heartbeat, not a pstack skill. In cloud sessions that is a reminder or scheduled automation; locally it is a launchd job installed with `scripts/local_schedule.py` that resumes the session headlessly while the Mac is awake, degrading to in-session continuation without CLI auth. The [Autonomous run playbook](../../skills/poteto-mode/playbooks/autonomous-run.md) uses the heartbeat to re-check the finish condition.
 - The escape hatch lets it stop at a genuine dead end and write up why, which beats eight hours of creative goal reinterpretation.
 
 Because you'll review this work after stepping away, `/poteto-mode` routes it through [`/figure-it-out`](../../skills/figure-it-out/SKILL.md), which designs the run's phases before any code and wires in the decision log.
