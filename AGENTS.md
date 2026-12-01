@@ -41,6 +41,10 @@ mistake gets fixed at the highest level that works, per `/correct`.
   links, script paths — must be traced from the caller's context, not the
   repo's. Profile names resolve against what the session exposes: bare
   under the symlink install, `devin-pstack:`-namespaced under managed.
+- Never attach release assets before their final quality bar is met. The
+  first showcase video went onto the release amateur and had to be
+  clobbered; media ship only after visual review passes the bar the
+  release itself claims.
 - Verify a constraint exists before mass-editing to satisfy it. The 200
   character description "limit" was an audit heuristic; editing toward it
   would have degraded trigger accuracy for nothing.
