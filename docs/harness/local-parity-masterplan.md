@@ -1,6 +1,6 @@
 # Devin Desktop local parity masterplan
 
-Status: proposed  
+Status: superseded by docs/harness/local-full-revision.md (kept for design history)  
 Date: 2026-11-30  
 Baseline: `caa1016` on `main`
 

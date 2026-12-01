@@ -10,7 +10,7 @@ Read this before any pstack skill spawns workers, schedules work, inspects memor
 | `local-full` | The current session is Desktop/CLI local. Everything runs locally. There is no cloud dependency. |
 | `blocked` | Physical impossibility or a cloud-resident resource. Stop before side effects. |
 
-There is no `cloud-native` lane. Local sessions never control cloud.
+There is no cloud-proxy lane. Local sessions never control cloud resources remotely.
 
 ## Detection
 

@@ -30,7 +30,7 @@ Confirmed clean: zero third-party Python dependencies, no live secrets
 in the worktree or `HEAD` (high-confidence binary-aware scan), all six
 scripts executable with correct shebangs, `.audit/` ignored.
 
-## Documentation accuracy — ADEQUATE after repair
+## Documentation accuracy — WEAK at audit time, repaired in iteration
 
 The audit caught real drift, all fixed in this pass:
 
@@ -39,6 +39,14 @@ The audit caught real drift, all fixed in this pass:
 - Two docs still referenced retired lane names — fixed.
 - README skill count drifted — corrected to 65.
 - Version consistency verified: both manifests at 1.1.0.
+- The docs worker's deeper scan rated accuracy **WEAK** and caught what
+  the repair pass missed: the canonical router denied one of its own
+  lanes (a mechanical-replacement artifact), the masterplan still said
+  "proposed" after being superseded, playbooks use `local-interactive`/
+  `local-unattended` sub-mode labels the router does not define, and
+  README advertised playbook names as invocable commands. Router
+  contradiction and masterplan status fixed; sub-mode labels and README
+  command framing remain open for the next iteration.
 
 ## Method notes (honest)
 
