@@ -16,7 +16,7 @@ CLOUD_TOOLS = [
     'devin_schedule_manage', 'devin_playbook_manage', 'devin_knowledge_manage', 'run_workflow',
     'git_take_over_pr', 'git_pr_checks', 'git_stack', 'git_view_pr',
 ]
-LANE_TOKENS = ['cloud-native', 'local-full', 'local-subagent', 'blocked']
+LANE_TOKENS = ['cloud-native', 'local-full', 'blocked']
 AGENT_ALLOWED_FIELDS = {'name', 'description', 'model', 'allowed-tools', 'tools', 'max-nesting'}
 SECRET_PATTERNS = [
     re.compile(r'cog_[A-Za-z0-9_\-]{12,}'),
@@ -217,7 +217,7 @@ LANE_HISTORY_ALLOWLIST = {
 
 
 def validate_lane_names(errors: list[str]) -> None:
-    scan_roots = [ROOT / 'skills', ROOT / 'automations', ROOT / 'docs' / 'guide', ROOT / 'README.md']
+    scan_roots = [ROOT / 'skills', ROOT / 'automations', ROOT / 'docs' / 'guide', ROOT / 'docs' / 'harness', ROOT / 'README.md']
     files: list[Path] = []
     for root in scan_roots:
         if root.is_file():
@@ -306,6 +306,25 @@ def validate_context_pressure(errors: list[str]) -> None:
             errors.append(f'{rel(path)} must state that a context-limit warning never reduces gates or evidence')
 
 
+NEVER_LOADING = ('~/.devin/skills',)
+
+
+def validate_never_loading_paths(errors: list[str]) -> None:
+    for base in (ROOT / 'skills', ROOT / 'docs', ROOT / 'automations', ROOT / 'agents', ROOT / 'README.md'):
+        files = [base] if base.is_file() else sorted(base.rglob('*.md')) if base.is_dir() else []
+        for path in files:
+            relpath = rel(path)
+            if relpath in LANE_HISTORY_ALLOWLIST or relpath.startswith('docs/devlog/'):
+                continue
+            try:
+                text = read(path)
+            except UnicodeDecodeError:
+                continue
+            for bad in NEVER_LOADING:
+                if bad in text:
+                    errors.append(f'{relpath} references {bad}, which is not a Devin skill search path; skills placed there never load (use ~/.config/devin/skills)')
+
+
 def validate_secrets(errors: list[str]) -> None:
     skip_parts = {'.git', 'node_modules'}
     candidates = []
@@ -345,6 +364,7 @@ def main() -> int:
     validate_markdown_links(errors)
     validate_cloud_reference_routing(errors, warnings)
     validate_context_pressure(errors)
+    validate_never_loading_paths(errors)
     validate_secrets(errors)
     result = {
         'ok': not errors,
