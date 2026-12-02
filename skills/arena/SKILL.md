@@ -26,7 +26,7 @@ Prefer a cloud lane for non-trivial generation because it preserves independent 
 
 - Read `cloud_modes` in `~/.devin/rules/pstack-models.md`. The default `arena runners` value is `ultra`, `fusion`, and `fast-ultra`. Legacy top-level role lines still count as cloud modes.
 - An `auto` or `inherit-parent` entry means omit `devin_mode` for that seat.
-- Devin does not expose raw model slugs or vendor choice. Mode diversity is the spread available in cloud lanes.
+- `devin_mode` accepts only its documented enum: the six modes plus the `swe-2-medium`/`swe-2-high`/`swe-2-max` tiers. Arbitrary model slugs and vendor choice are not selectable on this axis. Mode diversity is the spread available in cloud lanes.
 - If cloud session creation rejects a mode, use the nearest available mode on `ultra` > `fusion` > `normal` > `fast` > `fast-ultra` > `lite` or drop the seat. Keep at least two runners and say what changed.
 - Repeat one mode when the work is generation-bound rather than judgment-sensitive.
 

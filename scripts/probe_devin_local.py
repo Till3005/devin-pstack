@@ -234,7 +234,7 @@ def derive_capabilities(tool_surface: dict, sessions_db: dict, cli: dict) -> dic
             'unattended_execution': 'unknown' if not has_surface else ('cloud-durable' if cloud_tools.intersection(tools) or mcp_names else 'open-session-only')
         },
         'models': {
-            'cloud_modes': ['normal', 'fast', 'fusion', 'lite', 'ultra', 'fast-ultra'],
+            'cloud_modes': ['normal', 'fast', 'fusion', 'lite', 'ultra', 'fast-ultra', 'swe-2-medium', 'swe-2-high', 'swe-2-max'],
             'local_models_probe': cli.get('models', {}),
         },
     }

@@ -102,7 +102,7 @@ Cloud defaults:
 
 The `lite` cloud mode is an exception. It runs only for trivial mechanical edits or when the user named it for this task. Judgment work never runs on `lite`.
 
-**Match execution cost to the job.** In cloud lanes, move on the ladder `ultra` > `fusion` > `normal` > `fast` > `fast-ultra` > `lite`: raise one step, up to `ultra`, for the hardest or subtlest work, lower one step for judgment, and two or more for routine work. If cloud session creation rejects a mode, never pass it again. Fall back to the role's line or default, then `normal`, then omit `devin_mode` to inherit the parent. Say so. In the local lane, do not invent model names. Use the configured profile or the default subagent model.
+**Match execution cost to the job.** In cloud lanes, move on the ladder `ultra` > `fusion` > `normal` > `fast` > `fast-ultra` > `lite` (all documented `devin_mode` values; the ordering is pstack's convention, and `fast-ultra`'s position is unverified): raise one step, up to `ultra`, for the hardest or subtlest work, lower one step for judgment, and two or more for routine work. The `devin_mode` enum also offers `swe-2-medium`, `swe-2-high`, and `swe-2-max`, which have no documented ordering. If cloud session creation rejects a mode, never pass it again. Fall back to the role's line or default, then `normal`, then omit `devin_mode` to inherit the parent. Say so. In the local lane, do not invent model names. Use the configured profile or the default subagent model.
 
 **Cross-platform runs.** A cloud child can target another machine type or an outpost pool. Locally, the `fleet` playbook covers macOS native plus Linux lanes in Docker; Windows is a physical coverage gap that must be stated in the report.
 

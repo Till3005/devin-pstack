@@ -109,7 +109,7 @@ Ask for or confirm:
 - Polling and effort budgets
 - Model slug for triage, repro, code work, and media review
 
-Use only agent modes shown as available in the user's picker (`normal`, `fast`, `fusion`, `lite`, `ultra`, `fast-ultra`). Do not guess a mode and do not carry over a private default.
+Use only agent modes shown as available in the user's picker (`normal`, `fast`, `fusion`, `lite`, `ultra`, `fast-ultra`, `swe-2-medium`, `swe-2-high`, `swe-2-max`). Do not guess a mode and do not carry over a private default.
 
 The source channel, triage identity, repository, tracker adapter, control skill, and feature map must be explicit. Fail setup if any required value stays ambiguous.
 

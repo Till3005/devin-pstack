@@ -32,7 +32,7 @@ or value the tool schema rejects.
 | --- | --- |
 | `cloud-native` lane | Does not exist. Treat every task as `local-full`. |
 | Cloud tools (`devin_session_create`, `devin_session_search`, `devin_automation_manage`, `devin_reminder_manage`, `devin_review_manage`, `run_workflow`, `git_take_over_pr`, `git_pr_checks`) | No equivalents. Skip the step in one line, or use `gh` for PR operations. |
-| Cloud agent modes (`ultra`, `fusion`, `normal`, `fast`, `fast-ultra`, `lite`) | No equivalents. Omit `model` so the agent runs on the session model, or pass the schema's values. |
+| Cloud agent modes (`ultra`, `fusion`, `normal`, `fast`, `fast-ultra`, `lite`, `swe-2-medium`/`high`/`max`) | No equivalents. Omit `model` so the agent runs on the session model, or pass the schema's values. |
 | `~/.devin/rules/pstack-models.md` | Harness-agnostic: only pstack skills read this file, so the same path works. Write it with role lines whose values the harness can honor (`inherit-parent` is always safe). |
 | `blocked` cases (`lid-closed-durability`, `windows-platform`) | Unchanged — they are physical facts, not Devin facts. |
 

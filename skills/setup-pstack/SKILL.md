@@ -5,7 +5,7 @@ description: Configure how pstack chooses cloud agent modes, local subagent prof
 
 # Setup pstack
 
-Write `~/.devin/rules/pstack-models.md`, an always-on rule that sets pstack execution choices per role. Cloud values are Devin agent modes. Local values are subagent profiles, not raw model slugs. These are different domains.
+Write `~/.devin/rules/pstack-models.md`, an always-on rule that sets pstack execution choices per role. Cloud values are Devin agent modes — `devin_mode` values on cloud session creation, a namespace separate from `devin models` slugs. Local values are subagent profiles, not raw model slugs. These are different domains.
 
 Read `../poteto-mode/references/execution-router.md` before changing execution behavior. Every lane decision uses `cloud-native`, `local-full`, or `blocked` language.
 
@@ -46,7 +46,7 @@ Migration rules:
 
 - A file with top-level role lines such as `feature, refactoring: ultra` is format version 3 or older. Move those values under `cloud_modes` and preserve them.
 - Retired roles such as `hardest tasks`, `architect runners`, `reflect tooling`, and `why investigators` are dropped.
-- Raw Cursor-era effort slugs in cloud values map by effort: `xhigh` → `ultra`, `high` → `normal`, `medium` → `fast`, `low` or unmapped → `lite`.
+- Raw Cursor-era effort slugs in cloud values map by effort: `xhigh` → `ultra`, `high` → `normal`, `medium` → `fast`, `low` or unmapped → `lite`. Note: `low`/`medium`/`high`/`xhigh` are also real reasoning-level suffixes in the `devin models` namespace — that is a different axis, so the migration still applies to `cloud_modes` values only.
 - Raw model slugs are not valid local profile names. Do not copy them into `local_profiles`.
 - `inherit-parent` and `auto` remain valid cloud aliases. In local configuration they mean `subagent_general`, because that profile follows the parent model.
 
@@ -62,7 +62,7 @@ Offer these exact budget labels, preferring the structured question tool:
 - `medium — normal default`
 - `small — fast default`
 
-Apply the budget on the cloud ladder `ultra` > `fusion` > `normal` > `fast` > `fast-ultra` > `lite`. `large` keeps the default, `medium` lowers one step, and `small` lowers two steps.
+Apply the budget on the cloud ladder `ultra` > `fusion` > `normal` > `fast` > `fast-ultra` > `lite`. `large` keeps the default, `medium` lowers one step, and `small` lowers two steps. The documented `devin_mode` enum also includes `swe-2-medium`, `swe-2-high`, and `swe-2-max`; they are valid `cloud_modes` values but have no documented cost or capability ordering, so the ladder does not place them. The ladder ordering itself is pstack's cost-tiering convention, not a Devin-documented ranking — `fast-ultra`'s position is unverified.
 
 Defaults:
 
@@ -79,7 +79,7 @@ cloud_modes:
   interrogate reviewers: ultra, fusion, fast-ultra
 ```
 
-Validate every real cloud mode before writing it. In a `cloud-native` session use the available direct evidence you have, including a `devin_session_create` 400 that lists allowed modes. In a local session without cloud evidence, offer the documented set and let the user remove unavailable modes. Never write a mode the user rejects. `inherit-parent` and `auto` are always valid aliases and mean omit `devin_mode` for cloud children.
+Validate every real cloud mode before writing it. In a `cloud-native` session use the available direct evidence you have, including a `devin_session_create` 400 that lists allowed modes. In a local session without cloud evidence, offer the documented set — `ultra`, `fusion`, `normal`, `fast`, `fast-ultra`, `lite`, `swe-2-medium`, `swe-2-high`, `swe-2-max` — and let the user remove unavailable modes. Never write a mode the user rejects. `inherit-parent` and `auto` are always valid aliases and mean omit `devin_mode` for cloud children.
 
 ### 4. Choose local role profiles
 
@@ -129,7 +129,7 @@ trigger: always_on
 ---
 # pstack execution configuration
 
-Cloud values are Devin agent modes. Local values are subagent profiles. `inherit-parent` or `auto` in `cloud_modes` means omit `devin_mode`. In `local_profiles` it means `subagent_general`.
+Cloud values are Devin agent modes (`devin_mode` on cloud session creation — not `devin models` slugs). Local values are subagent profiles. `inherit-parent` or `auto` in `cloud_modes` means omit `devin_mode`. In `local_profiles` it means `subagent_general`.
 
 # defaults: 4
 # budget: large (ultra)

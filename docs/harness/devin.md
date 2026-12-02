@@ -61,7 +61,7 @@ Cloud agent modes and local model ids are different domains.
 
 | Cursor | Cloud lane | Desktop local lane |
 | --- | --- | --- |
-| `model:` slug or effort name | `devin_mode`: `ultra`, `fusion`, `normal`, `fast`, `fast-ultra`, `lite` | Custom subagent profile `model`, or default subagent model |
+| `model:` slug or effort name | `devin_mode`: `ultra`, `fusion`, `normal`, `fast`, `fast-ultra`, `lite`, `swe-2-medium`, `swe-2-high`, `swe-2-max` | Custom subagent profile `model` (a real `devin models` slug), or default subagent model |
 | Role mapping | `cloud_modes` in `~/.devin/rules/pstack-models.md` | `local_profiles` in the same rule |
 
 `run_subagent` takes a profile, not `devin_mode`. `/setup-pstack` writes the two sections separately.
