@@ -210,8 +210,6 @@ def validate_cloud_reference_routing(errors: list[str], warnings: list[str]) -> 
 RETIRED_LANES = ('cloud-via-mcp', 'local-subagent')
 # Docs that legitimately name retired lanes as history.
 LANE_HISTORY_ALLOWLIST = {
-    'docs/harness/local-parity-masterplan.md',
-    'docs/harness/local-full-revision.md',
     'CHANGELOG.md',
 }
 

@@ -1,0 +1,9 @@
+{
+  "name": "@devin-pstack/watch-pr",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --test *.test.ts",
+    "typecheck": "tsc --project tsconfig.json --noEmit"
+  }
+}

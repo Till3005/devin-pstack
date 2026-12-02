@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "module": "nodenext",
+    "noEmit": true,
+    "strict": true,
+    "types": [],
+    "verbatimModuleSyntax": true
+  },
+  "include": ["*.ts"]
+}

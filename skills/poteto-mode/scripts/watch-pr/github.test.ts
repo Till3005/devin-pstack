@@ -26,11 +26,21 @@ import {
 } from "./fakes.test-helper.ts";
 import { parsePrNumber } from "./types.ts";
 
+const here = fileURLToPath(new URL(".", import.meta.url));
+
 const context = {
   owner: "owner",
   repo: "repo",
   number: parsePrNumber(42),
 };
+
+// process.execPath is node here, so subprocesses run type-stripped ESM.
+const nodeModuleEval = (program: string): string[] => [
+  "--disable-warning=ExperimentalWarning",
+  "--input-type=module",
+  "-e",
+  program,
+];
 
 describe("checks fallback chain", () => {
   it("uses a non-empty fast-path result without a rollup query", async () => {
@@ -460,12 +470,12 @@ describe("context and stack discovery", () => {
 
   it("terminates when an unrelated fork opens main against main", () => {
     // Bound the subprocess so this regression reports a failure instead of hanging the suite.
-    const program = `import { orderStack } from ${JSON.stringify(import.meta.dir + "/github.ts")};
+    const program = `import { orderStack } from ${JSON.stringify(join(here, "github.ts"))};
       console.log(JSON.stringify(orderStack(${JSON.stringify(context)}, [
         { number: 41, headRefName: "main", baseRefName: "main", isCrossRepository: true },
         { number: 42, headRefName: "feature", baseRefName: "main", isCrossRepository: false }
       ])));`;
-    const child = spawnSync(process.execPath, ["-e", program], { encoding: "utf8", timeout: 2000 });
+    const child = spawnSync(process.execPath, nodeModuleEval(program), { encoding: "utf8", timeout: 2000 });
     expect(child.error).toBeUndefined();
     expect(child.status).toBe(0);
     expect(JSON.parse(child.stdout).map((item: { number: number }) => item.number)).toEqual([42]);
@@ -481,9 +491,9 @@ case "$*" in
 esac
 printf '%s\\n' '[{"number":42,"headRefName":"feature","baseRefName":"main","isCrossRepository":true}]'
 `, { mode: 0o755 });
-      const program = `import { GhGitHubReader } from ${JSON.stringify(import.meta.dir + "/github.ts")};
+      const program = `import { GhGitHubReader } from ${JSON.stringify(join(here, "github.ts"))};
         console.log(JSON.stringify(await new GhGitHubReader().openPullRequests({ owner: "owner", repo: "repo" })));`;
-      const child = spawnSync(process.execPath, ["-e", program], {
+      const child = spawnSync(process.execPath, nodeModuleEval(program), {
         encoding: "utf8", timeout: 2000,
         env: { ...process.env, PATH: directory + ":" + process.env.PATH },
       });
