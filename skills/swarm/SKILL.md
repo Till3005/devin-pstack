@@ -46,6 +46,8 @@ Use `run_subagent` when the current session is local. This is the only local lan
 
 Blocked is reserved for physical impossibilities and cloud-resident resources. If the declared capabilities hit one, stop before spawning. Report the capability, missing lane, and next unlock. Do not spawn a partial swarm whose result will look like full coverage.
 
+A caller without spawn capability — such as a child session, where `run_subagent` is absent — cannot fan out. It simulates the swarm serially, running each brief itself under the same result contract, and says so in the report.
+
 ## Phase C: Fan out
 
 Spawn all workers as close to simultaneously as the lane allows. Every brief stands alone. Include:

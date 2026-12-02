@@ -176,7 +176,7 @@ def render(n):
         # typed lines
         f = mono(30)
         term_lines = [
-            ('$ local_schedule.py install --name crown --run-at-load', PAPER, 0.7),
+            ('$ local_schedule.py install --name crown --workspace . --prompt wake …', PAPER, 0.7),
             ('  installed · launchd job registered', INK_DIM, 1.9),
             ('$ # 19.4 seconds later', INK_DIM, 2.9),
             ('  session woke · model executed · file written', PAPER, 3.8),
