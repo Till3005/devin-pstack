@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import { type CliRuntime, main, parseArgs } from "./cli.ts";
+import { WatcherQueryError } from "./github.ts";
 import { expect } from "./expect.test-helper.ts";
 import { fakeReader, passingCheck } from "./fakes.test-helper.ts";
 import { renderJson, renderPretty } from "./render.ts";
@@ -212,6 +213,54 @@ describe("main", () => {
         kind: "failing-checks",
         ci: { kind: "ci-github-rejected" },
       },
+    });
+  });
+
+  it("emits a BLOCKER verdict, not a stack trace, when the CLI cannot launch", async () => {
+    const reader = {
+      ...fakeReader(),
+      async currentPr(): Promise<never> {
+        throw new WatcherQueryError({
+          kind: "command-spawn",
+          retryable: false,
+          detail: "could not launch gh: spawn gh ENOENT",
+        });
+      },
+    };
+    const harness = testRuntime(reader);
+    const code = await main([], harness.runtime);
+    expect(code).toBe(7);
+    expect(harness.stdout).toHaveLength(1);
+    expect(JSON.parse(harness.stdout[0])).toMatchObject({
+      kind: "BLOCKER",
+      exitCode: 7,
+      blocker: {
+        kind: "status-query",
+        failure: { kind: "command-spawn", retryable: false },
+      },
+    });
+  });
+
+  it("emits READY for a PR with no checks configured", async () => {
+    const reader = fakeReader({
+      fastPath: {
+        kind: "unusable",
+        exitCode: 1,
+        stderr: "no checks reported on the 'feature' branch",
+      },
+    });
+    const harness = testRuntime(reader);
+    const code = await main(
+      ["--owner", "owner", "--repo", "repo", "--pr", "1"],
+      harness.runtime
+    );
+    expect(code).toBe(0);
+    expect(harness.stdout).toHaveLength(1);
+    const verdict: unknown = JSON.parse(harness.stdout[0]);
+    expect(verdict).toMatchObject({
+      kind: "READY",
+      exitCode: 0,
+      scope: { kind: "single", pr: { kind: "ready-pr" } },
     });
   });
 

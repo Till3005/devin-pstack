@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -82,17 +82,39 @@ describe("checks fallback chain", () => {
     expect(reader.calls).toEqual(["checksFastPath", "checkRollupPage:null"]);
   });
 
-  it("fails closed when both paths are empty", async () => {
+  it("fails closed when both paths are empty for an unknown reason", async () => {
     const reader = fakeReader({
       fastPath: {
         kind: "unusable",
-        exitCode: 8,
+        exitCode: 4,
         stderr: "credential cannot read checks",
       },
     });
     await expect(resolveChecks(reader, context)).rejects.toBeInstanceOf(
       ChecksUnavailable
     );
+    expect(reader.calls).toEqual(["checksFastPath", "checkRollupPage:null"]);
+  });
+
+  it("reads a confirmed zero-checks PR as no CI instead of an outage", async () => {
+    const reader = fakeReader({
+      fastPath: {
+        kind: "unusable",
+        exitCode: 1,
+        stderr: "no checks reported on the 'feature' branch",
+      },
+    });
+    const read = await resolveChecks(reader, context);
+    expect(read.checks).toEqual([]);
+    expect(reader.calls).toEqual(["checksFastPath", "checkRollupPage:null"]);
+  });
+
+  it("reads an explicitly empty fast-path list as no CI", async () => {
+    const reader = fakeReader({
+      fastPath: { kind: "checks", checks: [] },
+    });
+    const read = await resolveChecks(reader, context);
+    expect(read.checks).toEqual([]);
     expect(reader.calls).toEqual(["checksFastPath", "checkRollupPage:null"]);
   });
 });
@@ -468,6 +490,29 @@ describe("context and stack discovery", () => {
     expect(ordered.map((item) => Number(item.number))).toEqual([42]);
   });
 
+  it("rejects a mutually-based PR pair instead of looping forever", () => {
+    // Two PRs each based on the other's head branch are legal on GitHub and
+    // used to loop until RangeError. Bound the runaway case in a subprocess so
+    // a regression fails instead of hanging the suite.
+    const program = `import { orderStack, WatcherQueryError } from ${JSON.stringify(join(here, "github.ts"))};
+      try {
+        orderStack(${JSON.stringify(context)}, [
+          { number: 41, headRefName: "alpha", baseRefName: "beta", isCrossRepository: false },
+          { number: 42, headRefName: "beta", baseRefName: "alpha", isCrossRepository: false }
+        ]);
+        console.log("no-error");
+      } catch (error) {
+        console.log(error instanceof WatcherQueryError ? JSON.stringify(error.failure) : "wrong-error:" + String(error));
+      }`;
+    const child = spawnSync(process.execPath, nodeModuleEval(program), { encoding: "utf8", timeout: 2000 });
+    expect(child.error).toBeUndefined();
+    expect(child.status).toBe(0);
+    expect(JSON.parse(child.stdout)).toMatchObject({
+      kind: "cyclic-stack",
+      retryable: false,
+    });
+  });
+
   it("terminates when an unrelated fork opens main against main", () => {
     // Bound the subprocess so this regression reports a failure instead of hanging the suite.
     const program = `import { orderStack } from ${JSON.stringify(join(here, "github.ts"))};
@@ -479,6 +524,144 @@ describe("context and stack discovery", () => {
     expect(child.error).toBeUndefined();
     expect(child.status).toBe(0);
     expect(JSON.parse(child.stdout).map((item: { number: number }) => item.number)).toEqual([42]);
+  });
+
+  it("surfaces a missing gh binary as a verdict error, not a raw spawn failure", () => {
+    const directory = mkdtempSync(join(tmpdir(), "watch-pr-nogh-"));
+    try {
+      const program = `import { GhGitHubReader, WatcherQueryError } from ${JSON.stringify(join(here, "github.ts"))};
+        try {
+          await new GhGitHubReader().currentPr(null);
+          console.log("no-error");
+        } catch (error) {
+          console.log(error instanceof WatcherQueryError ? JSON.stringify(error.failure) : "wrong-error:" + String(error));
+        }`;
+      const child = spawnSync(process.execPath, nodeModuleEval(program), {
+        encoding: "utf8",
+        timeout: 5000,
+        env: { ...process.env, PATH: directory },
+      });
+      expect(child.error).toBeUndefined();
+      expect(child.status).toBe(0);
+      expect(JSON.parse(child.stdout)).toMatchObject({
+        kind: "command-spawn",
+        retryable: false,
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("kills a hung gh query instead of blocking the watcher forever", () => {
+    const directory = mkdtempSync(join(tmpdir(), "watch-pr-hang-"));
+    try {
+      writeFileSync(
+        join(directory, "gh"),
+        "#!/bin/sh\nsleep 30\n",
+        { mode: 0o755 }
+      );
+      const program = `import { GhGitHubReader, WatcherQueryError } from ${JSON.stringify(join(here, "github.ts"))};
+        try {
+          await new GhGitHubReader().currentPr(null);
+          console.log("no-error");
+        } catch (error) {
+          console.log(error instanceof WatcherQueryError ? JSON.stringify(error.failure) : "wrong-error:" + String(error));
+        }`;
+      const child = spawnSync(process.execPath, nodeModuleEval(program), {
+        encoding: "utf8",
+        timeout: 15000,
+        env: {
+          ...process.env,
+          PATH: directory + ":" + process.env.PATH,
+          WATCH_PR_QUERY_TIMEOUT_MS: "150",
+        },
+      });
+      expect(child.error).toBeUndefined();
+      expect(child.status).toBe(0);
+      expect(JSON.parse(child.stdout)).toMatchObject({
+        kind: "command-timeout",
+        retryable: true,
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("reads owner/repo/host from a GitHub Enterprise remote and PR URL", () => {
+    const directory = mkdtempSync(join(tmpdir(), "watch-pr-ghe-"));
+    try {
+      writeFileSync(
+        join(directory, "git"),
+        "#!/bin/sh\nprintf '%s\\n' 'git@ghe.example.com:acme/widgets.git'\n",
+        { mode: 0o755 }
+      );
+      writeFileSync(
+        join(directory, "gh"),
+        "#!/bin/sh\nprintf '%s\\n' '{\"number\":9,\"url\":\"https://ghe.example.com/acme/widgets/pull/9\"}'\n",
+        { mode: 0o755 }
+      );
+      const program = `import { GhGitHubReader } from ${JSON.stringify(join(here, "github.ts"))};
+        const reader = new GhGitHubReader();
+        console.log(JSON.stringify({ origin: await reader.originRepo(), current: await reader.currentPr(null) }));`;
+      const child = spawnSync(process.execPath, nodeModuleEval(program), {
+        encoding: "utf8",
+        timeout: 5000,
+        env: { ...process.env, PATH: directory + ":" + process.env.PATH },
+      });
+      expect(child.error).toBeUndefined();
+      expect(child.status).toBe(0);
+      expect(JSON.parse(child.stdout)).toEqual({
+        origin: { host: "ghe.example.com", owner: "acme", repo: "widgets" },
+        current: {
+          host: "ghe.example.com",
+          owner: "acme",
+          repo: "widgets",
+          number: 9,
+        },
+      });
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("targets the Enterprise host in --repo and --hostname arguments", () => {
+    const directory = mkdtempSync(join(tmpdir(), "watch-pr-gheargs-"));
+    const log = join(directory, "argv.log");
+    try {
+      writeFileSync(
+        join(directory, "gh"),
+        `#!/bin/sh
+printf '%s\\n' "$*" >> ${JSON.stringify(log)}
+case "$*" in
+  *"pr list"*) printf '%s\\n' '[]' ;;
+  *"api graphql"*) printf '%s\\n' '{"data":{"repository":{"pullRequest":{"commits":{"nodes":[]}}}}}' ;;
+  *) exit 2 ;;
+esac
+`,
+        { mode: 0o755 }
+      );
+      const program = `import { GhGitHubReader } from ${JSON.stringify(join(here, "github.ts"))};
+        const reader = new GhGitHubReader();
+        const repo = { host: "ghe.example.com", owner: "acme", repo: "widgets" };
+        await reader.openPullRequests(repo);
+        await reader.commitRollups({ ...repo, number: 9 });
+        console.log("done");`;
+      const child = spawnSync(process.execPath, nodeModuleEval(program), {
+        encoding: "utf8",
+        timeout: 5000,
+        env: { ...process.env, PATH: directory + ":" + process.env.PATH },
+      });
+      expect(child.error).toBeUndefined();
+      expect(child.status).toBe(0);
+      expect(child.stdout.trim()).toBe("done");
+      const argv = JSON.parse(
+        `[${readFileSync(log, "utf8").trim().split("\n").map((line) => JSON.stringify(line)).join(",")}]`
+      ) as string[];
+      expect(argv[0]).toContain("--repo ghe.example.com/acme/widgets");
+      expect(argv[1]).toContain("api graphql --hostname ghe.example.com");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it("requests and parses fork identity from gh before stack discovery", () => {

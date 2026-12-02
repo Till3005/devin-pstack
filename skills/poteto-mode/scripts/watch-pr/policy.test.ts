@@ -451,6 +451,39 @@ describe("polling deadline sleeps", () => {
       expect(now).toBe(5);
     });
   }
+  it("returns TIMEOUT when an in-flight query outlives the deadline", async () => {
+    const pending = fakeReader();
+    const reader = {
+      ...pending,
+      pullRequest(): Promise<PullRequestFacts> {
+        return new Promise(() => {});
+      },
+    } satisfies GitHubReader;
+    const result = await runSimple({
+      dependencies: {
+        reader,
+        clock: {
+          now: () => performance.now() / 1000,
+          observedAt: () => "2026-07-26T00:00:00.000Z",
+          async sleep() {},
+        },
+        emit() {},
+      },
+      contexts: [context(1)],
+      mode: "single",
+      statusOnly: false,
+      options: { ...options, timeout: 0.05 },
+    });
+    expect(result).toMatchObject({
+      kind: "TIMEOUT",
+      exitCode: 5,
+      reason: {
+        kind: "status-unavailable",
+        failure: { kind: "command-timeout" },
+      },
+    });
+  });
+
   it("preserves the polling interval when the deadline is disabled", async () => {
     let now = 0;
     let reads = 0;

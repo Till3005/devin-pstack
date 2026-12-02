@@ -29,13 +29,36 @@ export class ChecksUnavailable extends WatcherQueryError {
 }
 const firstLine = (value: string): string =>
   value.trim().split(/\r?\n/, 1)[0]?.slice(0, 240) ?? "";
+// A hung `gh` (stalled network, wedged credential helper) must not park the
+// watcher forever: every child is killed after this budget and reported as a
+// retryable query failure so the polling deadline still applies.
+const queryTimeoutMs = (): number => {
+  const parsed = Number(process.env.WATCH_PR_QUERY_TIMEOUT_MS);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 30_000;
+};
 function run(argv: readonly [string, ...string[]]): Promise<CommandResult> {
   return new Promise((resolve, reject) => {
+    const timeoutMs = queryTimeoutMs();
     const child = spawn(argv[0], argv.slice(1), {
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "";
     let stderr = "";
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      // A wrapper like `sh -c` dies leaving grandchildren that still hold our
+      // pipes; destroy the streams so `close` can fire and we can exit.
+      child.stdout.destroy();
+      child.stderr.destroy();
+      child.kill("SIGKILL");
+    }, timeoutMs);
+    const timeoutError = (): WatcherQueryError =>
+      new WatcherQueryError({
+        kind: "command-timeout",
+        retryable: true,
+        detail: `${argv.join(" ")} did not finish within ${timeoutMs}ms`,
+      });
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
     child.stdout.on("data", (chunk: string) => {
@@ -44,8 +67,29 @@ function run(argv: readonly [string, ...string[]]): Promise<CommandResult> {
     child.stderr.on("data", (chunk: string) => {
       stderr += chunk;
     });
-    child.on("error", reject);
-    child.on("close", (code) => resolve({ code: code ?? -1, stdout, stderr }));
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      reject(
+        new WatcherQueryError({
+          kind: "command-spawn",
+          retryable: false,
+          detail: `could not launch ${argv[0]}: ${error instanceof Error ? error.message : String(error)}`,
+        })
+      );
+    });
+    child.on("exit", () => {
+      if (!timedOut) return;
+      clearTimeout(timer);
+      reject(timeoutError());
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      if (timedOut) {
+        reject(timeoutError());
+        return;
+      }
+      resolve({ code: code ?? -1, stdout, stderr });
+    });
   });
 }
 function parseJson(text: string, label: string): unknown {
@@ -161,12 +205,22 @@ const reviewDecision = (value: unknown): T.ReviewDecision =>
     REVIEW_DECISIONS,
     "pull request.reviewDecision"
   );
+// `gh` accepts any authenticated host; the parsers below only kept
+// github.com out, which blocked GitHub Enterprise entirely. `host` stays
+// optional and is set only for non-github.com remotes and PR URLs.
+const withHost = (
+  hostname: string,
+  repository: T.Repository
+): T.Repository =>
+  hostname === "github.com"
+    ? repository
+    : { host: hostname, ...repository };
 function parseRemote(value: string): T.Repository | null {
   let normalized = value.trim();
-  if (normalized.startsWith("git@github.com:"))
-    normalized = `https://github.com/${normalized.slice(15)}`;
-  if (normalized.startsWith("ssh://git@github.com/"))
-    normalized = `https://github.com/${normalized.slice(21)}`;
+  const scp = /^git@([^:/]+):(.+)$/.exec(normalized);
+  if (scp !== null) normalized = `https://${scp[1]}/${scp[2]}`;
+  const ssh = /^ssh:\/\/git@([^/]+)\/(.+)$/.exec(normalized);
+  if (ssh !== null) normalized = `https://${ssh[1]}/${ssh[2]}`;
   try {
     const url = new URL(normalized);
     const parts = url.pathname
@@ -175,7 +229,7 @@ function parseRemote(value: string): T.Repository | null {
       .filter(Boolean);
     if (
       url.protocol !== "https:" ||
-      url.hostname !== "github.com" ||
+      url.hostname === "" ||
       url.port ||
       url.username ||
       url.password ||
@@ -184,7 +238,7 @@ function parseRemote(value: string): T.Repository | null {
       parts.length !== 2
     )
       return null;
-    return { owner: parts[0], repo: parts[1] };
+    return withHost(url.hostname, { owner: parts[0], repo: parts[1] });
   } catch {
     return null;
   }
@@ -195,7 +249,7 @@ function parsePrUrl(value: string): T.PrContext {
     const parts = url.pathname.split("/").filter(Boolean);
     if (
       url.protocol !== "https:" ||
-      url.hostname !== "github.com" ||
+      url.hostname === "" ||
       url.port ||
       url.username ||
       url.password ||
@@ -206,8 +260,7 @@ function parsePrUrl(value: string): T.PrContext {
     )
       throw new Error("not a canonical GitHub pull URL");
     return {
-      owner: parts[0],
-      repo: parts[1],
+      ...withHost(url.hostname, { owner: parts[0], repo: parts[1] }),
       number: parsePrNumber(Number(parts[3])),
     };
   } catch (error) {
@@ -436,14 +489,19 @@ export function parsePullRequest(
     isDraft: object.isDraft,
   };
 }
+// gh resolves `[HOST/]OWNER/REPO` for --repo and `--hostname` for gh api, so a
+// context that carries a GHE host reaches it without extra flags.
+const repoSlug = (repository: T.Repository): string =>
+  repository.host === undefined
+    ? `${repository.owner}/${repository.repo}`
+    : `${repository.host}/${repository.owner}/${repository.repo}`;
 function graphqlArgs(
   query: string,
   context: T.PrContext
 ): [string, ...string[]] {
-  return [
-    "gh",
-    "api",
-    "graphql",
+  const argv: [string, ...string[]] = ["gh", "api", "graphql"];
+  if (context.host !== undefined) argv.push("--hostname", context.host);
+  argv.push(
     "-f",
     `query=${query}`,
     "-f",
@@ -451,8 +509,9 @@ function graphqlArgs(
     "-f",
     `repo=${context.repo}`,
     "-F",
-    `pr=${context.number}`,
-  ];
+    `pr=${context.number}`
+  );
+  return argv;
 }
 
 export class GhGitHubReader implements T.GitHubReader {
@@ -479,7 +538,7 @@ export class GhGitHubReader implements T.GitHubReader {
         "view",
         String(context.number),
         "--repo",
-        `${context.owner}/${context.repo}`,
+        repoSlug(context),
         "--json",
         "mergeable,mergeStateStatus,reviewDecision,headRefOid,headRefName,baseRefName,state,mergedAt,isDraft",
       ]),
@@ -494,7 +553,7 @@ export class GhGitHubReader implements T.GitHubReader {
       "pr",
       "list",
       "--repo",
-      `${repository.owner}/${repository.repo}`,
+      repoSlug(repository),
       "--state",
       "open",
       "--limit",
@@ -527,7 +586,7 @@ export class GhGitHubReader implements T.GitHubReader {
       "checks",
       String(context.number),
       "--repo",
-      `${context.owner}/${context.repo}`,
+      repoSlug(context),
       "--json",
       "name,state,description,link,workflow,bucket",
     ]);
@@ -626,6 +685,18 @@ export async function resolveChecks(
   } while (after !== null);
   const fallback = nonEmpty(checks);
   if (fallback !== null) return { source: "graphql-rollup", checks: fallback };
+  // `gh pr checks` reports no CI with an empty JSON list, or by exiting 1
+  // with "no checks reported" on stderr (cli/cli#14882 — the exit code is
+  // shared with failing checks, so only the message is the signal). When the
+  // rollup agrees, the PR legitimately has no checks — a verdict input, not
+  // a read failure.
+  const noChecks =
+    fast.kind === "checks" || /no checks reported/i.test(fast.stderr);
+  if (noChecks)
+    return {
+      source: fast.kind === "checks" ? "gh-pr-checks" : "graphql-rollup",
+      checks: [],
+    };
   const suffix =
     fast.kind === "unusable"
       ? `fast path exit=${fast.exitCode}; GraphQL rollup was empty${firstLine(fast.stderr) ? `; ${firstLine(fast.stderr)}` : ""}`
@@ -657,6 +728,7 @@ export async function resolveContext(args: {
     const origin = await args.reader.originRepo();
     if (origin !== null)
       return {
+        ...(origin.host === undefined ? {} : { host: origin.host }),
         owner: args.owner ?? origin.owner,
         repo: args.repo ?? origin.repo,
         number: args.pr,
@@ -664,6 +736,7 @@ export async function resolveContext(args: {
   }
   const inferred = await args.reader.currentPr(args.pr);
   return {
+    ...(inferred.host === undefined ? {} : { host: inferred.host }),
     owner: args.owner ?? inferred.owner,
     repo: args.repo ?? inferred.repo,
     number: args.pr ?? inferred.number,
@@ -686,18 +759,25 @@ export function orderStack(
     values.sort((a, b) => a.number - b.number);
   const start = byNumber.get(context.number);
   if (start === undefined) return [context];
+  const seen = new Set<T.PrNumber>([start.number]);
   const down: T.OpenPullRequest[] = [];
   let current = start;
   while (byHead.has(current.baseRefName)) {
     const parent = byHead.get(current.baseRefName);
     if (parent === undefined) break;
+    // Mutually-based PRs are legal on GitHub. Without this guard the walk
+    // loops forever; a cyclic stack has no bottom, so it cannot be ordered
+    // and must surface as a query failure instead of a wrong order.
+    if (seen.has(parent.number))
+      throw new WatcherQueryError({
+        kind: "cyclic-stack",
+        retryable: false,
+        detail: `open stack contains a base/head cycle at PR #${parent.number}`,
+      });
+    seen.add(parent.number);
     down.push(parent);
     current = parent;
   }
-  const seen = new Set<T.PrNumber>([
-    ...down.map((pr) => pr.number),
-    start.number,
-  ]);
   const up: T.OpenPullRequest[] = [];
   const visit = (parent: T.OpenPullRequest): void => {
     if (parent.isCrossRepository) return;

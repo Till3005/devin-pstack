@@ -376,10 +376,32 @@ async function pollUntilTerminal<V>(args: {
       : seconds;
     await args.dependencies.clock.sleep(Math.min(seconds, remaining));
   };
-  while (true) {
-    let result: StepResult<V>;
+  // The deadline bounds the poll itself, not just the sleeps between polls.
+  // step() is raced against the remaining budget on a real timer — a query
+  // that hangs past --timeout cannot hold the watcher hostage. A zero-length
+  // budget still lets an essentially-free step finish so its verdict keeps
+  // the richer reason, while a real in-flight query is preempted at once.
+  const stepWithinDeadline = async (): Promise<StepResult<V> | "deadline"> => {
+    if (args.options.timeout <= 0) return args.step();
+    const remaining =
+      args.options.timeout - (args.dependencies.clock.now() - started);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      result = await args.step();
+      const deadline = new Promise<"deadline">((resolveDeadline) => {
+        timer = setTimeout(
+          () => resolveDeadline("deadline"),
+          Math.max(0, remaining) * 1000
+        );
+      });
+      return await Promise.race([args.step(), deadline]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  while (true) {
+    let result: StepResult<V> | "deadline";
+    try {
+      result = await stepWithinDeadline();
       failures = 0;
     } catch (error) {
       if (!(error instanceof WatcherQueryError)) throw error;
@@ -409,6 +431,20 @@ async function pollUntilTerminal<V>(args: {
       await sleep(retryInSeconds);
       continue;
     }
+    if (result === "deadline")
+      return args.stamp({
+        kind: "TIMEOUT",
+        terminal: true,
+        exitCode: 5,
+        reason: {
+          kind: "status-unavailable",
+          failure: {
+            kind: "command-timeout",
+            retryable: true,
+            detail: `status query did not finish within the ${args.options.timeout}s deadline`,
+          },
+        },
+      });
     if (result.kind === "terminal") return result.verdict;
     if (result.kind === "sleep") {
       if (

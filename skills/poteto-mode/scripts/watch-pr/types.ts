@@ -12,6 +12,9 @@ export function parsePrNumber(value: unknown, label = "PR number"): PrNumber {
 export interface Repository {
   readonly owner: string;
   readonly repo: string;
+  // Present only for non-github.com hosts (GitHub Enterprise). Omitted for
+  // github.com so emitted verdicts keep their previous shape there.
+  readonly host?: string;
 }
 export interface PrContext extends Repository {
   readonly number: PrNumber;
@@ -89,7 +92,9 @@ export type FailedCheck = Extract<Check, { readonly kind: "failed" }>;
 export type PendingCheck = Extract<Check, { readonly kind: "pending" }>;
 export interface CheckRead {
   readonly source: "gh-pr-checks" | "graphql-rollup";
-  readonly checks: NonEmpty<Check>;
+  // Empty means the PR verifiably has no checks configured; an unreadable
+  // check state throws instead of returning.
+  readonly checks: readonly Check[];
 }
 export interface CommitRollup {
   readonly oid: string;
@@ -116,7 +121,7 @@ export type GitHubMergeAllowed =
 export type GitHubMergeAssessment = GitHubMergeAllowed | GitHubMergeRefusal;
 interface CiBase {
   readonly source: CheckRead["source"];
-  readonly all: NonEmpty<Check>;
+  readonly all: readonly Check[];
   readonly hadPreviousPassingCi: boolean;
 }
 export type CiFailing = CiBase & {
@@ -218,6 +223,21 @@ export type QueryFailure =
       readonly retryable: true;
       readonly detail: string;
       readonly code: number;
+    }
+  | {
+      readonly kind: "command-spawn";
+      readonly retryable: false;
+      readonly detail: string;
+    }
+  | {
+      readonly kind: "command-timeout";
+      readonly retryable: true;
+      readonly detail: string;
+    }
+  | {
+      readonly kind: "cyclic-stack";
+      readonly retryable: false;
+      readonly detail: string;
     }
   | {
       readonly kind: "checks-unavailable";

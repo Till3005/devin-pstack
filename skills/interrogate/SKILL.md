@@ -13,30 +13,29 @@ The scope is what the user names. Otherwise it is the branch diff from its merge
 
 ## Choose lane
 
-Read the execution router at `../poteto-mode/references/execution-router.md` and arena's lane rules.
+Read the execution router at `../poteto-mode/references/execution-router.md`.
 
 - Prefer `cloud-native` when adversaries need diverse cloud modes. Locally, `local-full` covers the rest: independent worktrees or Docker containers give each adversary its own environment.
 - Use `local-full` when the scope is present in the local checkout and same-machine verification is enough. Each adversary still gets its own worktree or private output directory.
 - Use `blocked` only for physical impossibilities. Reduced local model diversity is disclosed in the output, never hidden.
 
-Cloud lanes read `cloud_modes` and the `interrogate reviewers` line, default `ultra`, `fusion`, `fast-ultra`. The local lane reads `local_profiles`; reduced model diversity must be named.
+Cloud lanes read `cloud_modes` and the `interrogate reviewers` line, default `ultra`, `fusion`, `fast-ultra`. The local lane reads `local_profiles`; reduced model diversity must be named. When the lane offers only one reviewer, that reviewer runs several passes from distinct angles — security, correctness, contract, operability — rather than one broad pass.
 
 ## Fan out
 
-Run arena's fan-out shape with four changes.
+Spawn every adversary as a plain worker in the selected lane, as close to simultaneously as it allows and each on the same scope.
 
 1. Use the `interrogate reviewers` role rather than `arena runners`.
 2. Copy the scope's uncommitted changes into each worker's checkout or worktree. In cloud lanes include the diff or patch instructions in the cloud child brief. In the local lane materialize the patch into each worker's worktree.
-3. Spawn each adversary as a plain worker in the selected lane.
-4. In place of the arena task and rationale, give each adversary the scope, the intent, and this brief:
+3. Give each adversary the scope, the intent, and this brief:
 
 > Break this change. Prove each finding with a run against the real code, such as a failing test, a repro script, or command output that shows the wrong behavior. For a design or plan, run a prototype or probe the current tree. Keep repros in your own worktree. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run. That covers style, naming, structure, and risks that need a future change to matter. No findings is a valid result.
 
 ## Verify
 
-Verify each finding per arena verification by rerunning its command. Keep a finding when the output shows the failure and the failure breaks the intent. Drop the rest. Merge findings that share a root cause.
+Verify each finding by rerunning its command. Keep a finding when the output shows the failure and the failure breaks the intent. Drop the rest. Merge findings that share a root cause.
 
-Skip arena's cross-judge, pick, and graft phases. Adversaries find different failures, so the verdict keeps every verified finding, not one adversary's list.
+There is no judging or pick step here. Adversaries find different failures, so the verdict keeps every verified finding, not one adversary's list.
 
 ## Output
 
