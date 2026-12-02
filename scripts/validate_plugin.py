@@ -291,6 +291,21 @@ def validate_router_md_consistency(errors: list[str]) -> None:
         errors.append(f'execution-router.yaml lane keys drifted: {sorted(yaml_lanes)} vs {sorted(lanes)}')
 
 
+def validate_context_pressure(errors: list[str]) -> None:
+    """Keep the context-pressure protocol present in every worker-facing path."""
+    required = (
+        ROOT / 'skills/poteto-mode/worker.md',
+        ROOT / 'skills/poteto-mode/SKILL.md',
+    )
+    for path in required:
+        if not path.exists():
+            errors.append(f'{rel(path)} is missing')
+            continue
+        text = read(path).lower()
+        if 'context-limit warning' not in text or 'never reduce gates' not in text:
+            errors.append(f'{rel(path)} must state that a context-limit warning never reduces gates or evidence')
+
+
 def validate_secrets(errors: list[str]) -> None:
     skip_parts = {'.git', 'node_modules'}
     candidates = []
@@ -329,6 +344,7 @@ def main() -> int:
     validate_cross_skill_links(errors)
     validate_markdown_links(errors)
     validate_cloud_reference_routing(errors, warnings)
+    validate_context_pressure(errors)
     validate_secrets(errors)
     result = {
         'ok': not errors,

@@ -28,6 +28,7 @@ mistake gets fixed at the highest level that works, per `/correct`.
 | Skills never carry `disable-model-invocation` | validator frontmatter checks |
 | Shared scripts stay single-source at repo-root `scripts/`; skills reference through committed intra-repo symlinks | repo layout + `validate_script_references` |
 | Cross-skill references use sibling-relative form (`../<skill>/`), never repo-root-relative | `validate_cross_skill_links` in validator |
+| Context-limit warnings never reduce gates, evidence, or review quality | `validate_context_pressure` in validator |
 
 ## Judgment-call rules (docs level — nothing fails when skipped)
 
