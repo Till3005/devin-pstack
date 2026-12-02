@@ -2,6 +2,23 @@
 
 All notable changes to this port. Since 1.0.0, versioning follows the port rather than upstream pstack; older entries retain their upstream-tracking `+devin.N` names.
 
+## [1.4.0] — the economical release
+
+Budgets resolve to real model values on both lanes: cloud execution
+steps a verified cost ladder, and local fan-out pins free-tier SWE-2.1
+reasoning levels through subagent profiles. The `devin_mode` surface is
+fully enumerated against the v3 session-creation API.
+
+### Added
+- `setup-pstack`: evidence-backed budget-to-model mapping. `large`, `medium`, and `small` budgets now write effectual config on both lanes — cloud steps the cost ladder `ultra` > `normal` > `fast` > `fast-ultra` > `lite`; local generates profiles whose `model:` field pins SWE-2.1 reasoning levels or detected slugs, verified against the CLI's subagent profile parser.
+- Free-tier fan-out on the local lane: the SWE-2.1 family is Free at every reasoning level, so a `small` budget pins `swe-2-1-low` for zero-cost subagents. `local_model_policy` records `pinned (<model id>)` when a profile pins a model.
+
+### Changed
+- `setup-pstack`: `fusion` is a panel-diversity routing mode, not a cost rung — budgets neither step onto it nor off of it. `adaptive` is a `devin models` router id, valid under local profile pinning and never under `cloud_modes`. Session-global `agent.subagent_model` is documented as off-limits — it cannot express per-role tiers.
+
+### Fixed
+- The `devin_mode` surface is aligned with the v3 session-creation API: the probe and docs enumerate all nine enum values including `swe-2-medium`, `swe-2-high`, and `swe-2-max`; `arena` drops the contradicted no-slugs claim; the ladder ordering is annotated as pstack's convention, with `fast-ultra`'s placement honestly unverified.
+
 ## [1.3.1] — the hardened release
 
 `watch-pr` survives the failures a launchd watcher actually meets,
