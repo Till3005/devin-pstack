@@ -167,7 +167,7 @@ def validate_agents(errors: list[str], warnings: list[str]) -> None:
 def validate_markdown_links(errors: list[str]) -> None:
     link_re = re.compile(r'\[[^\]]+\]\(([^)]+)\)')
     for path in sorted(ROOT.glob('**/*.md')):
-        if '.git' in path.parts:
+        if '.git' in path.parts or 'node_modules' in path.parts:
             continue
         text = read(path)
         for match in link_re.finditer(text):

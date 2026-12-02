@@ -59,7 +59,7 @@ After all candidates settle, spawn one judge through the same lane when practica
 - The local lane uses a fresh read-only subagent profile. If it runs on the same model as the candidates, say the diversity check did not run.
 - Give the judge read-only scope. It reports verdicts and does not edit.
 
-The judge scores each candidate, by path label, on each rubric criterion and recommends a base.
+While you read in Phase E, the judge scores each candidate, by path label, on each rubric criterion and recommends a base.
 
 ## Phase E: Pick a base
 

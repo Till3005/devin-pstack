@@ -65,11 +65,20 @@ if command -v gh >/dev/null 2>&1 \
 fi
 [ -s "$prs" ] || echo "[]" > "$prs"
 
-# Transcripts dir: ~/.devin/projects/<slugified-repo-path>/agent-transcripts,
-# falling back to the upstream Cursor path when present. Absent either, the
-# LAST_CHAT column stays '-' and every worktree still gets a bucket.
+# Transcript dirs, when they exist. Devin Desktop has no per-workspace
+# transcript tree: ~/.devin/projects/<slug>/agent-transcripts does not exist
+# on Devin installs. The greppable local equivalent is
+# ~/.local/share/devin/cli/summaries/history_*.md, flat per-session history
+# files spanning workspaces; matching on the worktree's absolute path keeps
+# hits scoped to sessions that named this tree, and only file mtimes are
+# read. The Cursor per-workspace agent-transcripts tree is the fallback when
+# this repo was also opened there. With neither dir, the LAST_CHAT column
+# stays '-' and every worktree still gets a bucket.
 slug=$(printf '%s' "$main_wt" | sed 's#^/##; s#/#-#g')
-transcripts="$HOME/.devin/projects/$slug/agent-transcripts"
+transcript_dirs=()
+for d in "$HOME/.local/share/devin/cli/summaries" "$HOME/.cursor/projects/$slug/agent-transcripts"; do
+	[ -d "$d" ] && transcript_dirs+=("$d")
+done
 now=$(date +%s)
 
 echo "# base: $base"
@@ -109,8 +118,8 @@ git worktree list --porcelain | awk '/^worktree /{print $2}' | while read -r wt;
 	# Most recent chat whose transcript operated in this worktree. Match path
 	# followed by "/" or a quote so glint-482 does not match glint-482-r37.
 	last="-"; last_ts=0
-	if [ -d "$transcripts" ]; then
-		f=$(rg -l -e "${wt}/" -e "${wt}\"" "$transcripts" 2>/dev/null \
+	if [ ${#transcript_dirs[@]} -gt 0 ]; then
+		f=$(rg -l -e "${wt}/" -e "${wt}\"" "${transcript_dirs[@]}" 2>/dev/null \
 			| xargs stat "${stat_fmt[@]}" 2>/dev/null | sort -rn | head -1)
 		if [ -n "$f" ]; then last_ts=$(echo "$f" | awk '{print $1}')
 			last=$(fmt_day "$last_ts" 2>/dev/null); fi

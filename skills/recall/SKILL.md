@@ -61,7 +61,7 @@ Take the PRs, branches, tickets, and incidents that mining surfaced and check th
 Lead with the capsule, then thread status, then problems, then the next move. Deeper detail goes below or gets cut.
 
 - **Capsule.** At most 5 bullets. What this work is and where it stands overall.
-- **Threads.** One line each, prefixed with exactly one status tag: `[merged #N]`, `[open PR #N]`, `[in flight <branch>]`, `[verified, uncommitted]`, `[reverted #N]`, or `[planned, not started]`.
+- **Threads.** One line each, prefixed with exactly one status tag: `[merged #N]`, `[open PR #N]`, `[in flight <branch>]`, `[verified, uncommitted]`, `[reverted #N]`, or `[planned, not started]`. A thread with no tag is not done yet, so tag it.
 - **Problems.** At most 5 recurring problems. Include symptoms users keep reporting and any fix that shipped and was reverted.
 - **Next move.** The single most useful next action, concrete.
 
