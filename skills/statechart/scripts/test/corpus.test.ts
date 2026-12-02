@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { check, PINNED_FLAGS } from "../run.ts";
 
@@ -12,10 +12,20 @@ const corpus = path.join(here, "corpus");
 const skip = !process.env.TLA2TOOLS && "set TLA2TOOLS to the path of tla2tools.jar to run TLC (pinned: v1.7.4 — v1.8.0 changed SANY output format and exit codes; download https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar)";
 const read = (file: string) => fs.readFileSync(file, "utf8");
 
+const tmpdirs: string[] = [];
+after(() => {
+  for (const dir of tmpdirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
+});
+const mkdtemp = () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-corpus-"));
+  tmpdirs.push(dir);
+  return dir;
+};
+
 for (const name of fs.readdirSync(corpus)) {
   test(`${name} gives the committed chart and report when TLC runs`, { skip }, () => {
     const dir = path.join(corpus, name);
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-corpus-"));
+    const tmp = mkdtemp();
     const tlc = path.join(tmp, "tlc");
     const out = path.join(tmp, "out");
     fs.mkdirSync(tlc);
@@ -57,7 +67,7 @@ for (const name of fs.readdirSync(corpus)) {
 }
 
 test("a spec in a folder whose name is not ASCII checks under the POSIX locale", { skip }, () => {
-  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "statechart-corpus-")), "spec-é");
+  const dir = path.join(mkdtemp(), "spec-é");
   fs.cpSync(path.join(corpus, "Login"), dir, { recursive: true });
   const out = path.join(dir, "out");
   const r = spawnSync(
@@ -78,7 +88,7 @@ test("a spec in a folder whose name is not ASCII checks under the POSIX locale",
 });
 
 test("an invariant named NoDeadlock and a deadlock break as two rules", { skip }, () => {
-  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "statechart-corpus-")), "out");
+  const out = path.join(mkdtemp(), "out");
   const r = spawnSync(
     process.execPath,
     [
@@ -103,7 +113,7 @@ test("an invariant named NoDeadlock and a deadlock break as two rules", { skip }
 });
 
 const writeSpec = (name: string, tla: string[], cfg: string) => {
-  const base = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "statechart-corpus-")), name);
+  const base = path.join(mkdtemp(), name);
   fs.writeFileSync(`${base}.tla`, `${tla.join("\n")}\n`);
   fs.writeFileSync(`${base}.cfg`, cfg);
   return base;
@@ -426,7 +436,7 @@ test(
   { skip },
   async () => {
     const base = broken();
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-corpus-"));
+    const tmp = mkdtemp();
     const saved = process.env.TMPDIR;
     process.env.TMPDIR = tmp;
     try {
