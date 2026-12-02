@@ -159,7 +159,7 @@ Preserve user overrides on reruns unless the user asks for a reset.
 
 ### 7. Confirm the lanes
 
-Report four lines:
+Report three lines:
 
 - Cloud lane: configured modes, or `unavailable in this session`.
 - Local lane: profile mapping and permission posture.

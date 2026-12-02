@@ -37,7 +37,7 @@
 
 [pstack](https://github.com/cursor/plugins/tree/main/pstack) is Lauren Tan ([@poteto](https://github.com/poteto))'s public set of agent skills for Cursor — 65 skills encoding how she works: fan-out sub-agents, adversarial review, slop removal, "prove it works" verification, and a set of named engineering principles.
 
-**devin-pstack is not a find-and-replace port.** In a Cloud session it uses cloud-native tools unchanged. On Devin Desktop it is a **full-local** system: subagent fan-out with worktree isolation, launchd-scheduled headless sessions for unattended and overnight runs, Docker/seatbelt isolation, gh-driven PR loops, and local session recall — with no cloud dependency. `blocked` is reserved for the two physical impossibilities: lid-closed execution and Windows platform coverage.
+**devin-pstack is not a find-and-replace port.** In a Cloud session it uses cloud-native tools unchanged. On Devin Desktop it is a **full-local** system: subagent fan-out with worktree isolation, launchd-scheduled headless sessions for unattended and overnight runs, Docker/seatbelt isolation, gh-driven PR loops, and local session recall — with no cloud dependency. `blocked` is reserved for physical impossibilities (lid-closed execution, Windows platform coverage) and cloud-resident resources (cloud session history, cloud agent modes), which only a cloud session itself can reach.
 
 ## Why run pstack on Devin?
 
@@ -160,6 +160,8 @@ Each is a skill that fires at the moment its judgment applies — e.g. `laziness
 | [`docs/harness/devin.md`](docs/harness/devin.md) | Lane model, Cursor→Devin mapping, and cloud/local boundaries |
 | [`docs/harness/local.md`](docs/harness/local.md) | Desktop setup, probes, permissions, MCP connection, and troubleshooting |
 | [`docs/harness/other-harnesses.md`](docs/harness/other-harnesses.md) | Notes for running these ideas on other agents |
+| [`docs/harness/local-cloud-capability-matrix.md`](docs/harness/local-cloud-capability-matrix.md) | What each lane provides, verified live, and the physical limits |
+| [`docs/harness/cli-auth.md`](docs/harness/cli-auth.md) | CLI auth diagnosis: the TUN-proxy root cause and the working fix |
 
 ## Honest status
 
@@ -179,7 +181,6 @@ plugin.json                 # Agent Plugins compatibility manifest
 scripts/local_schedule.py     # launchd durability layer for unattended local runs
 scripts/                    # Probes, validator, router, local session adapter
 tests/                      # stdlib unit tests
-.cursor-plugin/             # Upstream pstack manifest, kept for provenance
 skills/                     # 62 skills (poteto-mode, swarm, principles, ...)
   poteto-mode/playbooks/    # shipping, babysit, autopilot, fleet, ...
 agents/                     # poteto-agent, comment-sicko
@@ -196,7 +197,7 @@ assets/logo.png             # otter eating a sweet potato
 
 **Will it track upstream?** pstack is Lauren's living skill set — upstream changes don't flow automatically. File an issue (or PR) with the upstream diff you want pulled in.
 
-**Does it work in Devin on the web/CLI or only Desktop?** Yes. Cloud sessions use cloud-native tools unchanged. Desktop/CLI local sessions are fully self-contained: fan-out, unattended runs, PR watching, automations, isolation, and recall all run locally with no cloud dependency. The only blocked cases are physical: lid-closed execution and Windows platform coverage.
+**Does it work in Devin on the web/CLI or only Desktop?** Yes. Cloud sessions use cloud-native tools unchanged. Desktop/CLI local sessions are fully self-contained: fan-out, unattended runs, PR watching, automations, isolation, and recall all run locally with no cloud dependency. Blocked cases are physical (lid-closed execution, Windows platform coverage) or cloud-resident (cloud history, cloud agent modes).
 
 ## Contributing
 

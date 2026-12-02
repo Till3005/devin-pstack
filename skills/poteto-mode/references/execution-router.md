@@ -41,7 +41,7 @@ python3 scripts/route_execution.py --capabilities <probe.json> --require <capabi
 | PR watching / live takeover | launchd watcher or open-turn loop using `gh`; the watcher session fixes and pushes, not just reports |
 | Review triage | `gh api` review comments + local triage |
 | Fleet | macOS native lane + Linux lanes in Docker; Windows is a coverage gap stated in the report |
-| Automations | local registry + launchd triggers (`scripts/local_schedule.py`); benny runs as headless triage sessions |
+| Automations | launchd triggers installed per automation (`scripts/local_schedule.py`); benny runs as headless triage sessions |
 | Local memory/recall | `scripts/local_sessions.py`, read-only, schema-probed |
 
 ## The only blocked cases

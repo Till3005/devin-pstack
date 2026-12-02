@@ -18,7 +18,7 @@ LOCAL_CAPABLE = {
     'vm-isolation',      # seatbelt sandbox or Docker container
     'cross-platform',    # macOS native + Linux via Docker; Windows excluded
     'durable',           # launchd + headless CLI while the Mac is awake
-    'automations',       # local registry + launchd triggers
+    'automations',       # launchd triggers installed per automation
     'review',            # gh-based review triage
     'live-pr-takeover',  # local watcher loop via launchd/gh
 }
@@ -66,8 +66,11 @@ def choose_lane(caps: dict, requirements: set[str]) -> dict:
 
     reasons = ['local session: all execution is local']
     missing = []
-    if requirements & {'parallel-fanout', 'write-files', 'same-machine', 'local-ui'} and caps.get('subagents') != 'enabled':
-        missing.append('enabled local subagents')
+    if requirements & {'parallel-fanout', 'write-files', 'same-machine', 'local-ui'}:
+        if caps.get('subagents') in {'absent', 'disabled'}:
+            missing.append('enabled local subagents')
+        elif caps.get('subagents') != 'enabled':
+            reasons.append('subagent status unprobed: fan-out confidence degrades to the session surface')
     if requirements & {'durable', 'automations', 'live-pr-takeover'} and caps.get('scheduler') not in {'available', 'unknown'}:
         missing.append('launchd scheduler')
     if 'cross-platform' in requirements and caps.get('docker') == 'absent':

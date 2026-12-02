@@ -1,6 +1,6 @@
 ---
 name: principle-model-the-domain
-description: "Apply when writing stateful logic, or when code branches a lot or repeats a shape assumption across files."
+description: "Apply when writing stateful logic, or when code branches a lot or repeats a shape assumption across files. Encode the domain in a structure — a state machine, typed model, table or registry, reducer, or the right collection — instead of scattered conditionals."
 ---
 
 # Model the Domain

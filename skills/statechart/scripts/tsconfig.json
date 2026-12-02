@@ -6,6 +6,6 @@
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "module": "nodenext",
-    "types": ["node"]
+    "types": []
   }
 }

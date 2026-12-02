@@ -19,7 +19,7 @@ Look recursively for `.devin/skills/**/*-mode/SKILL.md` and `~/.config/devin/ski
 - Start fresh (rare, ask why before doing it)
 
 Update mode changes the rest of the flow:
-- Step 1 mines only sessions since the skill was last edited (`git log -1 --format=%cI <path>` → `created_after`).
+- Step 1 mines only sessions since the skill was last edited (`git log -1 --format=%cI <path>` → `created_after` in cloud search, `--days` in the local adapter).
 - Step 2 asks what's changed or missing, not what to capture from zero.
 - Step 4 edits the existing file in place. Preserve sections the user hasn't contradicted. Revise ones with new evidence. Add new sections only for genuinely new rules.
 

@@ -1,3 +1,4 @@
+> **Status: superseded design record.** Kept for decision history. The implemented truth is `execution-router.md` and `verification-matrix.md`; items described here as deliverables may not exist.
 # Full-local revision: Devin Desktop local as a complete solution
 
 Supersedes the hybrid lane design for local sessions. User decisions (2026-12-01):
