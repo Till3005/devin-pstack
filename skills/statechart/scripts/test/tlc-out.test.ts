@@ -11,7 +11,7 @@ import { readMessages } from "../frontends/messages.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const corpus = path.join(here, "corpus");
-const skip = !process.env.TLA2TOOLS && "set TLA2TOOLS to the path of tla2tools.jar to run TLC (pinned: v1.7.1 — v1.8.0 changed SANY output format and exit codes; download https://github.com/tlaplus/tlaplus/releases/download/v1.7.1/tla2tools.jar)";
+const skip = !process.env.TLA2TOOLS && "set TLA2TOOLS to the path of tla2tools.jar to run TLC (pinned: v1.7.4 — v1.8.0 changed SANY output format and exit codes; download https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar)";
 const read = (file: string) => fs.readFileSync(file, "utf8");
 const maybe = (file: string) => (fs.existsSync(file) ? read(file) : "");
 const plain = (text: string) => [...plainText(readMessages(text))].join("");
