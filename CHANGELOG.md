@@ -2,9 +2,14 @@
 
 All notable changes to this port. Since 1.0.0, versioning follows the port rather than upstream pstack; older entries retain their upstream-tracking `+devin.N` names.
 
-## [Unreleased]
+## [1.3.0] — the proven release
+
+The local lane now watches pull requests itself, and the statechart
+pipeline's dual formal verification is proven end-to-end on both TLA+
+and Lean 4, live toolchains included.
 
 ### Added
+- `watch-pr`: the local lane's PR-watching state machine — dependency-free Node ≥22.18, one PR, a connected stack, or an immutable queued stack; GraphQL check-rollup and review-thread classification; retries, timeouts, NDJSON events. 54/54 hermetic tests plus live verification against merged, open, and checkless PRs on GitHub. The shipping, autopilot, opening-a-pr, and babysit playbooks invoke it in local lanes.
 - Lane-independent stacking rule in `opening-a-pr` and a concrete `gh api` reply pattern in `babysit`; `arena` overlaps judging with the parent's read; `recall` treats untagged threads as unfinished.
 - Complete bodies for five principle skills (`exhaust-the-design-space`, `guard-the-context-window`, `migrate-callers-then-delete-legacy-apis`, `encode-lessons-in-structure`, `laziness-protocol`), whose upstream texts are fragments.
 - Contributing guide, security policy, pull-request template, and issue templates.
