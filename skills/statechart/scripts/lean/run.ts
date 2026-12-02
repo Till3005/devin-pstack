@@ -305,6 +305,29 @@ export async function extractFactsBatch(input: {
   signal?: AbortSignal;
 }): Promise<Facts[]> {
   if (input.theorems.length === 0) return [];
+
+  const replay = process.env.STATECHART_LEAN_REPLAY;
+  if (replay) {
+    const replayFile =
+      fs.existsSync(replay) && fs.statSync(replay).isDirectory()
+        ? path.join(replay, "facts.json")
+        : replay;
+    const facts = parseFacts(fs.readFileSync(replayFile, "utf8"));
+    const fileMatches = path.basename(facts.file) === path.basename(input.file);
+    return input.theorems.map((theorem) => {
+      const targetMatches =
+        facts.target === theorem ||
+        facts.target.endsWith(`.${theorem}`) ||
+        shortName(facts.target) === shortName(theorem);
+      if (!targetMatches || !fileMatches) {
+        throw new Error(
+          `STATECHART_LEAN_REPLAY facts (${facts.file} ${facts.target}) do not match requested ${path.basename(input.file)} ${theorem}.`,
+        );
+      }
+      return facts;
+    });
+  }
+
   const absFile = path.resolve(input.file);
   if (!fs.existsSync(absFile)) throw new Error(`Cannot find Lean file ${input.file}.`);
 
@@ -313,6 +336,25 @@ export async function extractFactsBatch(input: {
     ? parseLeanToolchain(fs.readFileSync(pkg.toolchainFile, "utf8"))
     : undefined;
   if (pinnedVersion) assertSupportedLean(pinnedVersion);
+
+  const customCmd = process.env.STATECHART_LEAN_EXTRACT_CMD;
+  if (customCmd) {
+    const results: Facts[] = [];
+    for (const theorem of input.theorems) {
+      const res = await runChild({
+        file: process.execPath,
+        args: [customCmd, absFile, theorem],
+        cwd: pkg.dir,
+        env: process.env,
+        signal: input.signal,
+      });
+      if (res.status !== 0) {
+        throw new Error(res.stderr.trim() || `Extractor exited ${res.status}.`);
+      }
+      results.push(parseFacts(res.stdout));
+    }
+    return results;
+  }
 
   const toolchain = await resolveToolchain({
     pkgDir: pkg.dir,
@@ -378,52 +420,8 @@ export async function extractFacts(input: {
   theorem: string;
   signal?: AbortSignal;
 }): Promise<Facts> {
-  const replay = process.env.STATECHART_LEAN_REPLAY;
-  if (replay) {
-    const replayFile =
-      fs.existsSync(replay) && fs.statSync(replay).isDirectory()
-        ? path.join(replay, "facts.json")
-        : replay;
-    const facts = parseFacts(fs.readFileSync(replayFile, "utf8"));
-    const targetMatches =
-      facts.target === input.theorem ||
-      facts.target.endsWith(`.${input.theorem}`) ||
-      shortName(facts.target) === shortName(input.theorem);
-    const fileMatches = path.basename(facts.file) === path.basename(input.file);
-    if (!targetMatches || !fileMatches) {
-      throw new Error(
-        `STATECHART_LEAN_REPLAY facts (${facts.file} ${facts.target}) do not match requested ${path.basename(input.file)} ${input.theorem}.`,
-      );
-    }
-    return facts;
-  }
-
-  const absFile = path.resolve(input.file);
-  if (!fs.existsSync(absFile)) throw new Error(`Cannot find Lean file ${input.file}.`);
-
-  const pkg = findPackageRoot(absFile);
-  const pinnedVersion = pkg.toolchainFile
-    ? parseLeanToolchain(fs.readFileSync(pkg.toolchainFile, "utf8"))
-    : undefined;
-  if (pinnedVersion) assertSupportedLean(pinnedVersion);
-
-  const customCmd = process.env.STATECHART_LEAN_EXTRACT_CMD;
-  if (customCmd) {
-    const res = await runChild({
-      file: process.execPath,
-      args: [customCmd, absFile, input.theorem],
-      cwd: pkg.dir,
-      env: process.env,
-      signal: input.signal,
-    });
-    if (res.status !== 0) {
-      throw new Error(res.stderr.trim() || `Extractor exited ${res.status}.`);
-    }
-    return parseFacts(res.stdout);
-  }
-
   const [facts] = await extractFactsBatch({
-    file: absFile,
+    file: input.file,
     theorems: [input.theorem],
     signal: input.signal,
   });
