@@ -23,6 +23,9 @@ lanes:
       - windows-platform
       - cloud-history
       - cloud-agent-modes
+    also_when:
+      - requirement-unknown-to-router
+      - probed-local-prerequisite-missing
 cloud_resource_only_requirements:
   - cloud-history
   - cloud-agent-modes

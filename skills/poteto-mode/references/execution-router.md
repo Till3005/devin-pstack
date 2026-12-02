@@ -50,6 +50,8 @@ python3 scripts/route_execution.py --capabilities <probe.json> --require <capabi
 - `windows-platform` — no Windows machine exists locally.
 - `cloud-history`, `cloud-agent-modes` — these name cloud-resident resources. Run inside a cloud session for them; local does not proxy cloud.
 
+Two further paths return `blocked` without naming a lane impossibility: a requirement the router does not know, and a local prerequisite the probe reported missing — `run_subagent` absent or disabled, or the launchd scheduler unavailable for `durable`, `automations`, or `live-pr-takeover`. The unlock is enabling the prerequisite or correcting the requirement, not new hardware.
+
 Blocked shape:
 
 ```

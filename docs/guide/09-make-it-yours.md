@@ -89,6 +89,8 @@ Asking for the eval up front keeps the edit honest. A fix written from one bad s
 
 The [Eval playbook](../../skills/poteto-mode/playbooks/eval.md) is built around one failure mode, the observer effect. An agent that knows it's being evaluated behaves differently. So candidate agents get an organic-looking task in sanitized directories, never the words "eval" or "candidate", and never each other's existence. One judge scores all outputs under neutral labels, and chain-following gets graded from which files each candidate actually read, not from what it claims.
 
+The eval answers whether the skill helps. The [Dogfooding a skill playbook](../../skills/poteto-mode/playbooks/dogfooding-a-skill.md) answers whether it runs at all: it executes the skill literally, step for step, and reports an executability verdict separately from the task outcome. Evals catch weak skills. Dogfooding catches contract defects only a real run can see.
+
 Read every output yourself before accepting the verdict. If you disagree with the judge, suspect the rubric before you suspect your judgment.
 
 ## Build a bot UI with `/make-bot-ui`

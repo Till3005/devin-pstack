@@ -82,7 +82,7 @@ Verify any local install: `devin skills list | grep swarm` and `bash scripts/ins
 
 ## What's inside
 
-**62 skills + 2 subagent profiles + 23 playbooks** — skills in `skills/`, profiles in `agents/`, playbooks under `skills/poteto-mode/playbooks/` — grouped by what they do for you:
+**62 skills + 2 subagent profiles + 24 playbooks** — skills in `skills/`, profiles in `agents/`, playbooks under `skills/poteto-mode/playbooks/` — grouped by what they do for you:
 
 <details open>
 <summary><b>Orchestration & fan-out</b> — run many agents, one answer</summary>
