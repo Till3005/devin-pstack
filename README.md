@@ -201,7 +201,7 @@ assets/logo.png             # otter eating a sweet potato
 
 ## Contributing
 
-Issues and PRs welcome — especially: upstream drift ports, more Devin-native playbooks, and verification reports on platforms you use.
+Issues and PRs welcome — especially: upstream drift ports, more Devin-native playbooks, and verification reports on platforms you use. See [CONTRIBUTING.md](CONTRIBUTING.md) for the local gates and commit conventions.
 
 ## Credits
 

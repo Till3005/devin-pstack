@@ -2,6 +2,29 @@
 
 All notable changes to this port. Since 1.0.0, versioning follows the port rather than upstream pstack; older entries retain their upstream-tracking `+devin.N` names.
 
+## [Unreleased]
+
+### Added
+- Lane-independent stacking rule in `opening-a-pr` and a concrete `gh api` reply pattern in `babysit`; `arena` overlaps judging with the parent's read; `recall` treats untagged threads as unfinished.
+- Complete bodies for five principle skills (`exhaust-the-design-space`, `guard-the-context-window`, `migrate-callers-then-delete-legacy-apis`, `encode-lessons-in-structure`, `laziness-protocol`), whose upstream texts are fragments.
+- Contributing guide, security policy, pull-request template, and issue templates.
+- README identity block, live badges, hero promo, and a 24-second showcase video; release assets ship only after passing the quality bar they claim.
+
+### Changed
+- `poteto-help` routing reflects the Lean 4 statechart surface and the full `reframe` wording.
+- `docs/harness/other-harnesses.md` rewritten against the port's real Devin mechanisms.
+- `route_execution` no longer blocks fan-out when subagent status cannot be probed outside a session; explicit negative results still block.
+- Statechart package renamed to `@devin-pstack/statechart`; the `tla2tools` pin aligned with the pipeline's own v1.7.4.
+- Validator coverage extended: `docs/harness` scanning, never-loading skill paths, `node_modules`-aware link checking.
+
+### Fixed
+- Incorrect skill-installation paths in `reflect` and the authoring playbook (`~/.config/devin/skills` is the scan path), plus stale references to removed upstream surfaces.
+- `worktree-audit` now scans the real `~/.local/share/devin/cli/summaries` history.
+- The statechart symlink-chain launcher test on macOS, and corpus-test temporary-directory leaks.
+
+### Removed
+- `probe_devin_mcp`, superseded with the MCP lane; the nonfunctional `.cursor-plugin` manifest; unreferenced upstream marketing assets.
+
 ## [1.2.0] — the verified release
 
 First behaviorally verified stable release: every surface and capability
