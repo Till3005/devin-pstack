@@ -54,7 +54,7 @@ Tell the user which lines you migrated or dropped.
 
 ### 3. Choose cloud role modes
 
-Use the existing budget flow for cloud lanes.
+Use the existing budget flow for cloud lanes. The same answer also steers the local lane in step 4.
 
 Offer these exact budget labels, preferring the structured question tool:
 
@@ -62,7 +62,9 @@ Offer these exact budget labels, preferring the structured question tool:
 - `medium — normal default`
 - `small — fast default`
 
-Apply the budget on the cloud ladder `ultra` > `fusion` > `normal` > `fast` > `fast-ultra` > `lite`. `large` keeps the default, `medium` lowers one step, and `small` lowers two steps. The documented `devin_mode` enum also includes `swe-2-medium`, `swe-2-high`, and `swe-2-max`; they are valid `cloud_modes` values but have no documented cost or capability ordering, so the ladder does not place them. The ladder ordering itself is pstack's cost-tiering convention, not a Devin-documented ranking — `fast-ultra`'s position is unverified.
+Apply the budget on the cost ladder `ultra` > `normal` > `fast` > `fast-ultra` > `lite`, with `lite` as the floor. `large` keeps each role's default, `medium` lowers it one rung, and `small` lowers it two. Most defaults are `ultra`, and each label names where those land: `medium` turns `ultra` into `normal`; `small` turns `ultra` into `fast` and `normal` into `fast-ultra`. `inherit-parent` and `auto` never move. In a panel list each entry steps independently except `fusion`, which stays put: `fusion` is a multi-model routing mode chosen for panel diversity, not a cost rung, so the budget neither steps onto it nor off of it. (pstack displays the full ladder as `ultra` > `fusion` > `normal` > `fast` > `fast-ultra` > `lite`; that ordering, including `fast-ultra`'s placement, is a pstack cost-tiering convention, not a Devin-documented ranking.)
+
+The documented `devin_mode` enum also includes `swe-2-medium`, `swe-2-high`, and `swe-2-max`; they are valid `cloud_modes` values but have no documented cost or capability ordering, so the ladder does not place them. Two namespace traps to keep straight: `adaptive` is a `devin models` router id, not a `devin_mode` — never write it under `cloud_modes`; and slugs like `swe-2-1-high` are CLI model ids, not modes, even though `swe-2-medium`, `swe-2-high`, and `swe-2-max` coincidentally exist in both namespaces.
 
 Defaults:
 
@@ -83,7 +85,13 @@ Validate every real cloud mode before writing it. In a `cloud-native` session us
 
 ### 4. Choose local role profiles
 
-Local execution uses profiles because `run_subagent` takes a profile, not a model or `devin_mode`.
+Local execution uses profiles because `run_subagent` takes `profile` plus task and background fields — there is no `devin_mode` and no model flag on the call itself. The model-selection chain that actually exists in this CLI:
+
+- A profile's own `model:` frontmatter field pins its model. Profiles under `~/.config/devin/agents/` parse `model`, `allowed-tools`, and `permissions`.
+- `agent.subagent_model` in `~/.config/devin/config.json` sets the session-wide default for profiles without `model:`. Do not write it for the user — it retargets every subagent in every session, not just pstack roles.
+- `subagent_general` is the built-in profile that follows the parent model.
+
+So per-role local model choice is real, but only through generated profiles: `local_profiles` values are profile names, never model ids.
 
 Profile names depend on the install. Before writing any `local_profiles` mapping, look at the subagent profiles your session actually exposes: the zero-auth symlink install exposes them bare (`poteto-agent`), the managed plugin install exposes them namespaced (`devin-pstack:poteto-agent`). Write the form you actually observe — never a form your session does not list. The examples below use the bare form; substitute the namespaced form when that is what the session exposes.
 
@@ -104,9 +112,15 @@ Meanings:
 - `poteto-agent` is the plugin's write-capable pstack delegate (bare or namespaced per the install).
 - `subagent_general` follows the parent's model and can cost as much as another parent session. Use it only when the user chooses parent-model parity.
 
-If the user wants pinned local models and detection proves the model ids or aliases, generate user-level profiles under `~/.config/devin/agents/` with distinct names such as `pstack-worker-opus.md` or `pstack-worker-swe.md`. Each profile needs only `name`, `description`, `model`, and the system prompt. Do not pin a model that detection did not find or the user did not confirm. Do not overwrite a user file without showing the diff.
+If the user wants pinned local models, the step-3 budget picks the model id, gated on `devin models list` output for this account:
 
-If local models cannot be detected, write the default profile mapping above and record `local_model_policy: default-subagent-model`. This is a safe configuration, not a failure.
+- `small` → `swe-2-1-low`. The SWE-2.1 family is Free at every reasoning level — zero-cost fan-out.
+- `medium` → `swe-2-1` (still Free) or `adaptive` (the router id, roughly $0.50 in / $2 out per 1M).
+- `large` → `adaptive` or a detected frontier slug such as `claude-opus-5-5-medium`.
+
+`adaptive` is valid here and only here: it is a `devin models` id, never a `devin_mode`. Generate user-level profiles under `~/.config/devin/agents/` with distinct names such as `pstack-worker-swe21-low.md` or `pstack-worker-adaptive.md`, then point the `local_profiles` roles at them. Each profile needs only `name`, `description`, `model`, and the system prompt; `allowed-tools` is optional. Never write a slug `devin models list` did not return, and do not pin a model the user did not confirm. Do not overwrite a user file without showing the diff.
+
+If local models cannot be detected, write the default profile mapping above and record `local_model_policy: default-subagent-model` — a safe configuration, not a failure. When profiles are pinned, record `local_model_policy: pinned (<model id>)` instead.
 
 ### 5. Choose permission posture
 
@@ -129,7 +143,7 @@ trigger: always_on
 ---
 # pstack execution configuration
 
-Cloud values are Devin agent modes (`devin_mode` on cloud session creation — not `devin models` slugs). Local values are subagent profiles. `inherit-parent` or `auto` in `cloud_modes` means omit `devin_mode`. In `local_profiles` it means `subagent_general`.
+Cloud values are Devin agent modes (`devin_mode` on cloud session creation — not `devin models` slugs; `fusion` here is the mode, while `fusion-*` pairings in `devin models` are a different axis). Local values are subagent profiles; a pinned model lives in the profile's own `model:` field, not in this file. `inherit-parent` or `auto` in `cloud_modes` means omit `devin_mode`. In `local_profiles` it means `subagent_general`.
 
 # defaults: 4
 # budget: large (ultra)
