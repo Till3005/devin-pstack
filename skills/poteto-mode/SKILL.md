@@ -22,7 +22,7 @@ The remaining triggers live only here:
 - Code → name the data shape first. Across a function boundary → **architect**. Fan-out → **swarm**. Bakeoff → **arena**. Contested design → **interrogate**.
 - Prose, your reply included → **unslop**. Docs, PR descriptions, commit messages → **technical-writing**.
 - Before commit → `/deslop` from this plugin. Before review → **no-comments**.
-- Shipping UI / IDE / CLI → `control-ui` or `control-cli` from `this-plugin`.
+- Shipping UI / IDE / CLI → `control-ui` or `control-cli` from this plugin.
 - A number you measured → **benchmark-checklist**.
 - PR status → the **Babysit** playbook, not the built-in babysit guidance. Landing a green stack → the **Shipping** playbook.
 - Bot review comments → judge each on its merits.
@@ -85,7 +85,7 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 **Choose the execution lane before spawning anything.** Read `references/execution-router.md` from this skill's folder. A pstack worker is not always a Devin child session. It runs in one of three lanes: `cloud-native`, `local-full`, or `blocked`.
 
-**cloud-native.** When direct cloud orchestration tools are available, a pstack subagent is a Devin child session spawned with `devin_session_create`. Each child gets its own VM, checkout, and context. Use `notify_on_response: true`, a role title, file pointers rather than inlined context, and an explicit `devin_mode` per role. Spawn a batch in one call when the lane supports it. For five or more judgment units or a staged pipeline, prefer a dynamic workflow (`run_workflow`; invoke the `dynamic-workflows` skill first).
+**cloud-native.** When direct cloud orchestration tools are available, a pstack subagent is a Devin child session spawned with `devin_session_create`. Each child gets its own VM, checkout, and context. Use `notify_on_response: true`, a role title, file pointers rather than inlined context, and an explicit `devin_mode` per role. Spawn a batch in one call when the lane supports it. For five or more judgment units or a staged pipeline, prefer a dynamic workflow (`run_workflow`) so a crash resumes instead of respawning the swarm.
 
 **local-full.** In a local Desktop session, use `run_subagent` for same-machine exploration, edits, verification, UI control, and parallel fan-out. `devin_mode` is invalid there. Use the profile named by the `local_profiles` mapping in `~/.devin/rules/pstack-models.md`; if none exists, use the plugin's write-capable delegate profile for pstack work and `subagent_explore` for read-only research. Profile names depend on the install: the zero-auth symlink install exposes them bare (`poteto-agent`, `comment-sicko`), the managed plugin install exposes them namespaced (`devin-pstack:poteto-agent`, `devin-pstack:comment-sicko`). Use whichever form your session actually exposes; never pass a form that is not in your available profiles. Foreground is the safe default for writers. Use background only when the required tools are already approved or preflighted. Isolation is real: worktrees by default, seatbelt sandbox or Docker containers when the contract needs stronger isolation. Durability is real too: unattended arcs arm through `scripts/local_schedule.py`, degrading to session-scoped operation when CLI auth is absent. Size fan-out to the machine honestly rather than pretending cloud-scale capacity.
 
@@ -122,4 +122,4 @@ Write short declarative sentences with no long dash and no colon as a connector.
 
 Match the task to a playbook and open its steps at `playbooks/<title>.md`, with the title in kebab case. Copy its steps into the todolist tool first. Large, cross-cutting, or unattended work, or a task no playbook fits, routes to the **figure-it-out** skill.
 
-Investigation, Bug fix, Perf issue, Hillclimb, Runtime forensics, Trace forensics, Feature, Refactoring, Prototype, Visual parity, Authoring a skill, Eval, Babysit, Shipping, Autonomous run, Autopilot-full, Autopilot-stack, Session pickup, Pause safely, Multi-phase plan, Worktree cleanup, Opening a PR.
+Investigation, Bug fix, Perf issue, Hillclimb, Runtime forensics, Trace forensics, Feature, Refactoring, Prototype, Visual parity, Authoring a skill, Eval, Babysit, Shipping, Autonomous run, Autopilot-full, Autopilot-stack, Session pickup, Pause safely, Multi-phase plan, Worktree cleanup, Opening a PR, Fleet.

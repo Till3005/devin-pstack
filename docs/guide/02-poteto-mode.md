@@ -1,6 +1,6 @@
 # Route work through `/poteto-mode`
 
-`/poteto-mode` is the front door. You give it a goal, it matches one of twenty-two playbooks, copies that playbook's steps into the todo list, and calls the other skills as the steps need them. In this page you learn what a good prompt looks like, and how little of one you actually need.
+`/poteto-mode` is the front door. You give it a goal, it matches one of twenty-three playbooks, copies that playbook's steps into the todo list, and calls the other skills as the steps need them. In this page you learn what a good prompt looks like, and how little of one you actually need.
 
 ![A dispatcher pulls a switch lever to route robots on rail handcars toward lit gates, under a /poteto-mode departure board listing BUG FIX, FEATURE, and INVESTIGATION.](./images/router.jpg)
 
@@ -104,7 +104,7 @@ A long chat accumulates context from the last task. When you change subjects, sa
 
 ## Give parallel work its own machine
 
-If you run several agents against one repository on one computer, they will fight over the working tree, the ports, and the build output. The strongest isolation is a cloud child session, because each one gets its own VM and branch. In Desktop local, use `run_subagent` workers with separate worktrees or private output directories. Ask `/poteto-mode` for parallel work and let the execution router choose the lane; if the contract needs VM isolation and no cloud lane is connected, it should block rather than fake isolation.
+If you run several agents against one repository on one computer, they will fight over the working tree, the ports, and the build output. The strongest isolation is a cloud child session, because each one gets its own VM and branch. In Desktop local, use `run_subagent` workers with separate worktrees or private output directories. Ask `/poteto-mode` for parallel work and let the execution router choose the lane; when isolation matters, the router probes first and degrades to a worktree with the gap named rather than faking isolation.
 
 When the work has to stay local, ask for a worktree up front:
 

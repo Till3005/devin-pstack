@@ -30,7 +30,7 @@ Use direct cloud orchestration when the current session is already in Devin Clou
 
 - Pick worker modes from `cloud_modes` in `~/.devin/rules/pstack-models.md`. Legacy top-level role lines still count as cloud modes. If the rule or `swarm workers` line is missing, use `normal`.
 - For `auto` or `inherit-parent`, omit `devin_mode` so workers inherit the parent mode.
-- For one to four workers, use one `devin_session_create` batch with `notify_on_response: true` on every spec. For five or more workers, a race you may rerun, or any pipeline, invoke `dynamic-workflows` and use `run_workflow` so a crash resumes instead of respawning the swarm.
+- For one to four workers, use one `devin_session_create` batch with `notify_on_response: true` on every spec. For five or more workers, a race you may rerun, or any pipeline, use `run_workflow` so a crash resumes instead of respawning the swarm.
 - If cloud session creation rejects a mode, use the closest available mode below it on `ultra` > `fusion` > `normal` > `fast` > `fast-ultra` > `lite` and say so.
 
 ### local-full

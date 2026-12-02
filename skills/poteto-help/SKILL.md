@@ -50,13 +50,9 @@ This is devin-pstack, a Devin-native port of Lauren Tan's pstack (Cursor plugin,
 
 `/poteto-mode` matches the task to a playbook, copies the playbook's steps into the todo list, and runs the other skills as the steps need them. A good prompt states the goal and how to tell it's done. It doesn't list skills, because a hand-written sequence tends to drop or reorder steps the playbook would keep. Read [`references/prompting.md`](references/prompting.md) before you help word one. [Guide page 2](../../docs/guide/02-poteto-mode.md) has examples.
 
-Whether `/poteto-mode` stays on depends on how the user starts it:
+Once invoked, `/poteto-mode` is part of the session's context for the rest of the chat. Its grip fades as the chat moves on, so start each new task with `/poteto-mode` to re-enter the mode cleanly, and start a fresh chat for casual turns you want it out of.
 
-- Enter on `/poteto-mode` attaches the skill to one message. It fades as the chat moves on.
-- Once invoked, the skill stays loaded for the session and keeps applying every turn. Start a fresh chat for casual turns you want it out of.
-- In Devin, a loaded skill stays available all session; start each new task with `/poteto-mode` to re-enter the mode cleanly.
-
-Mid-chat, "new task" makes the mode match a fresh playbook. `/poteto-mode` already gives the child sessions its playbook steps spawn the `poteto-agent` brief. To get the same style from a child session of your own, embed the `poteto-agent` brief from the plugin's `agents/` directory in its prompt.
+Mid-chat, "new task" makes the mode match a fresh playbook. Child sessions spawned through `/poteto-mode`'s fan-out already carry the `poteto-agent` brief in their kickoff. To get the same style from a child session of your own, embed the `poteto-agent` brief from the plugin's `agents/` directory in its prompt.
 
 ## Pick a skill
 
@@ -97,6 +93,9 @@ The default answer is `/poteto-mode`, which runs most of the others when its ste
 | Turn what a finished task taught into skill edits | [`/reflect`](../reflect/SKILL.md) |
 | Stop agents from repeating the same mistakes in this repo | [`/correct`](../correct/SKILL.md) |
 | Build a page whose buttons wake a Devin automation over a webhook | [`/make-bot-ui`](../make-bot-ui/SKILL.md) |
+| Strip agent slop out of a diff before committing | [`/deslop`](../deslop/SKILL.md) |
+| Verify a real UI or CLI the way a user would drive it | [`/control-ui`](../control-ui/SKILL.md), [`/control-cli`](../control-cli/SKILL.md) |
+| Learn the expert words for what they're building | [`/reframe`](../reframe/SKILL.md) |
 | Find their way around pstack | `/poteto-help` |
 
 If a skill directory next to this one is missing from the table, read its frontmatter and route by its description. The `principle-*` directories are covered under principles below.
@@ -109,9 +108,9 @@ Close calls:
 - `/recall` rebuilds context across recent chats. `/ketchup` covers only this chat since the user's last message. Resuming one specific chat or branch is the Session pickup playbook.
 - `/figure-it-out` designs one rigorous run. The Autonomous run playbook drives one task to a finish condition.
 
-Not in pstack:
+Boundaries:
 
-- `/deslop`, `control-cli`, and `control-ui` ship in this plugin.
+- `/deslop`, `control-cli`, and `control-ui` ship in this plugin. Upstream pstack ships them separately; the port bundles them.
 - Durable loop behavior runs locally: launchd heartbeats via `scripts/local_schedule.py` in `local-full`, or `devin_reminder_manage`/`devin_automation_manage` in `cloud-native`. Skills are authored as plain SKILL.md files.
 - pstack has no `/orchestrate` skill. If the slash menu shows `/orchestrate`, another plugin provides it.
 

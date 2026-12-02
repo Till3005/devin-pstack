@@ -92,7 +92,6 @@ Verify any local install: `devin skills list | grep swarm` and `bash scripts/ins
 | `poteto-mode` | The flagship: her agent style — concise, deliberate sub-agents, verified claims. Playbook runner. |
 | `swarm` | Fan N workers at one task, drain, single report |
 | `arena` | N parallel candidates, pick a base, graft the best of the losers |
-| `fleet` *(new)* | Cross-platform verification: same change tested on Windows/macOS/Linux child sessions |
 | `interrogate` | Adversarial multi-angle review of a plan or diff |
 | `automate-me` | Turns your repeated instructions into a durable `-mode` skill |
 | `poteto-help` | Guide to picking the right skill, playbook, or principle |
@@ -142,7 +141,7 @@ Playbooks live under `skills/poteto-mode/playbooks/`: `shipping`, `babysit`, `au
 </details>
 
 <details>
-<summary><b>Engineering principles</b> — 25 named judgment calls</summary>
+<summary><b>Engineering principles</b> — 24 named judgment calls</summary>
 
 `attack-the-premise`, `boundary-discipline`, `build-the-lever`, `encode-lessons-in-structure`, `exhaust-the-design-space`, `experience-first`, `explain-the-number`, `fix-root-causes`, `foundational-thinking`, `guard-the-context-window`, `laziness-protocol`, `make-operations-idempotent`, `migrate-callers-then-delete-legacy-apis`, `minimize-reader-load`, `model-the-domain`, `never-block-on-the-human`, `outcome-oriented-execution`, `prove-it-works`, `redesign-from-first-principles`, `separate-before-serializing-shared-state`, `sequence-verifiable-units`, `subtract-before-you-add`, `test-behavior-not-implementation`, `type-system-discipline`.
 

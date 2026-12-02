@@ -21,4 +21,4 @@ Procedure:
 4. Re-run the repo's checks for the touched paths.
 5. Report what you removed and why — briefly, one line each.
 
-Slop in prose (PR descriptions, comments, chat replies) is `/unslop`'s job. Slop a reviewer should judge rather than you silently deleting is `/no-comments`'s job.
+Slop in prose (PR descriptions, comments, chat replies) is `/unslop`'s job. Slop that needs a reviewer's judgment rather than silent deletion is `/no-comments`'s job.

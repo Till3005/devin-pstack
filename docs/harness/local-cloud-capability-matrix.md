@@ -29,7 +29,7 @@ python3 scripts/local_schedule.py probe
 
 1. A sleeping or powered-off Mac runs nothing. Lid-closed durability does not exist locally.
 2. Windows platform verification is impossible on a Mac. Linux is covered through Docker.
-3. Unattended headless execution requires one-time CLI auth on a paid Devin plan; without it everything degrades to session-scoped operation.
+3. Unattended headless execution requires one-time CLI auth. The standard SWE-2.1 family runs on the free tier once `HTTPS_PROXY` is set on proxy-dependent machines; without auth everything degrades to session-scoped operation. See `cli-auth.md`.
 
 ## Lane selection contract
 
@@ -54,4 +54,4 @@ A skill chooses the lane before naming tools in a worker brief. A local session 
 | launchd lifecycle | install/list/remove verified end to end |
 | Parallel subagent fan-out | verified live with per-writer output isolation |
 | Session database | schema-probed; tables include `sessions`, `message_nodes`, `message_search`, `tool_call_state`, `subagent_heads` |
-| CLI auth | enterprise flow authenticates; headless use gated on paid plan |
+| CLI auth | authenticates with `HTTPS_PROXY` on proxy-dependent machines; headless verified end-to-end on the free SWE-2.1 family |

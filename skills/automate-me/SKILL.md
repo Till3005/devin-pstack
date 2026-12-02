@@ -1,6 +1,6 @@
 ---
 name: automate-me
-description: "Use for \"automate me\", \"create/update/refresh my -mode skill\", \"turn/capture my preferences or working style into a skill\", or wanting agents to follow how the user works. Drafts or revises a personal -mode skill via create-skill + unslop, optionally pulling fresh evidence from recent session history."
+description: "Use for \"automate me\", \"create/update/refresh my -mode skill\", \"turn/capture my preferences or working style into a skill\", or wanting agents to follow how the user works. Drafts or revises a personal -mode skill via mining + hand-authoring + unslop, optionally pulling fresh evidence from recent session history."
 ---
 
 # Automate me
@@ -27,9 +27,8 @@ Update mode changes the rest of the flow:
 
 Choose history lanes before fanning out, per `../poteto-mode/references/execution-router.md`.
 
-- In Devin Desktop, mine local history through `<plugin-root>/scripts/local_sessions.py search`, scoped to this workspace and the requested time window.
-- In a `cloud-native` session, use direct `devin_session_search` filtered by the session owner's user id and `created_after`, scoped to this repo when the skill is project-bound.
-- In a `cloud-native` session, use the owning lane's session search and event tools.
+- In Devin Desktop, mine local history through `scripts/local_sessions.py search` (it resolves inside this skill's own directory in every install layout), scoped to this workspace and the requested time window.
+- In a `cloud-native` session, use direct `devin_session_search` filtered by the session owner's user id and `created_after`, scoped to this repo when the skill is project-bound, and read events through the owning lane's tools.
 - Without a cloud lane, cloud history is unavailable. Without a schema-probed local adapter, local event-level history is unavailable. Say which evidence source is missing instead of treating it as empty.
 
 Do not mine sessions that belong to other users or other projects. That crosses privacy boundaries.
@@ -47,7 +46,7 @@ Cross-check across slices before elevating a signal. Patterns seen in 2+ slices 
 
 ### 2. Ask the user directly
 
-Mining misses intent that hasn't come up yet. Use the the structured question tool (`user_question` choices) rather than asking the user to type from scratch.
+Mining misses intent that hasn't come up yet. Use the structured question tool (`ask_user_question` choices) rather than asking the user to type from scratch.
 
 Shape: one or two questions with 4-6 options each, `allow_multiple: true` for category questions. Start broad ("Which areas matter most?"), then follow up on selected areas with specific options. After the structured rounds, one free-form chat question catches anything the options missed.
 
@@ -99,12 +98,12 @@ Work in a worktree off main. Commit and open a PR. Don't push to main directly.
 
 ## Evaluation
 
-A `-mode` skill is subjective output. A `create-skill`-style test/iterate benchmark loop isn't useful here. Vibe-check with the user: does it read like them? Did it miss anything? Then ship.
+A `-mode` skill is subjective output. A test/iterate benchmark loop isn't useful here. Vibe-check with the user: does it read like them? Did it miss anything? Then ship.
 
 Run a description-optimization loop only if the skill's trigger accuracy turns out to be a problem in practice.
 
 ## When not to use
 
-- User wants a task-specific skill (not working conventions): `create-skill` alone, no mining required.
+- User wants a task-specific skill (not working conventions): author it directly per the Authoring a skill playbook, no mining required.
 - User wants to capture one narrow workflow (e.g. "how I write commit messages"). That's a regular skill, not a mode skill.
 

@@ -38,4 +38,4 @@ tests use the free SWE-2.1 tier or single minimal sessions.*
 
 - Multi-model arena quality across swe variants: not cost-tested (would need paid lightning tiers for the interesting axis).
 - Cloud behavioral depth beyond smoke (child fan-out inside cloud, reminder loops): verified by tool-name documentation match, not by live runs — each would cost real ACU.
-- benny automations: cloud-only Slack-integrated surface, untestable without org Slack setup.
+- benny automations: Slack-integrated surface, untested here for lack of an org Slack setup. The pack itself documents both lanes (launchd-triggered locally), so treat it as unverified rather than cloud-only.

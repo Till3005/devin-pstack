@@ -33,7 +33,7 @@ Treat the local database schema as private and unstable. If the adapter returns 
 Start with local history when running in Devin Desktop:
 
 ```bash
-python3 `scripts/local_sessions.py` search \
+python3 scripts/local_sessions.py search \
   --query "<topic keywords>" \
   --days <window> \
   --workspace "$PWD" \
