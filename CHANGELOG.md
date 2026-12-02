@@ -2,6 +2,27 @@
 
 All notable changes to this port. Since 1.0.0, versioning follows the port rather than upstream pstack; older entries retain their upstream-tracking `+devin.N` names.
 
+## [1.3.1] — the hardened release
+
+`watch-pr` survives the failures a launchd watcher actually meets,
+`deslop` reviews committed history without editing it, and the Lean
+extractor's batched path honors its environment contract.
+
+### Added
+- `watch-pr`: GitHub Enterprise hosts parse and route through `gh --hostname`.
+- `deslop`: committed-range review (`git diff v1.2.3..HEAD` against a tag or ref) and review-only reporting on committed history or others' code instead of editing HEAD.
+- `interrogate`: single-reviewer fallback in the local lane; it no longer forces arena reads.
+
+### Changed
+- `deslop` judges guards by what the type system requires, not just runtime reachability — a runtime-dead guard can still be load-bearing for type narrowing. Prose, markdown, and generated files are declared out of scope up front.
+- `extractFactsBatch` validates `STATECHART_LEAN_REPLAY` per theorem and runs `STATECHART_LEAN_EXTRACT_CMD` once per theorem, matching the single-extraction contract; `extractFacts` is a thin delegate. 94/94 hermetic lean tests.
+
+### Fixed
+- `watch-pr`: cyclic PR stacks are detected with a visited set and surface as a verdict instead of looping into `RangeError`.
+- `watch-pr`: a hung `gh` query is killed after 30s and the deadline races in-flight queries, so `--timeout` holds on a stalled network.
+- `watch-pr`: spawn failures (missing `gh`, broken `PATH`) wrap into verdicts instead of raw stack traces.
+- `watch-pr`: a PR with zero checks configured reads as no-CI and can reach READY; only unknown read failures fail closed. 64/64 tests including ten regressions.
+
 ## [1.3.0] — the proven release
 
 The local lane now watches pull requests itself, and the statechart
