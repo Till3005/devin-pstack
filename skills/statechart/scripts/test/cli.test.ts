@@ -143,7 +143,11 @@ const launcherTools = () => {
 };
 
 const linkedLauncher = () => {
-  const links = fs.mkdtempSync(path.join(os.tmpdir(), "statechart-links-"));
+  // Realpath first: relative links resolve .. against the real path, and
+  // os.tmpdir() goes through a symlink (/var -> /private/var on macOS).
+  const links = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "statechart-links-")),
+  );
   const [first, second] = [path.join(links, "a"), path.join(links, "b")];
   fs.mkdirSync(first);
   fs.mkdirSync(second);
