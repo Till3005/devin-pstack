@@ -162,11 +162,51 @@ class RequestConstructionTest(unittest.TestCase):
         code, out = run(self.argv('messages', 's9', '--limit', '5', '--max-chars', '10'))
         self.assertEqual(code, 0)
         request = self.request()
-        self.assertTrue(request.full_url.endswith('/sessions/s9/messages?limit=5'))
+        self.assertTrue(request.full_url.endswith('/sessions/s9/messages?first=5'))
         result = json.loads(out)
         self.assertEqual(result['messages'][0]['event_id'], 'e1')
         self.assertTrue(result['messages'][0]['truncated'])
         self.assertTrue(result['has_next_page'])
+
+    def test_messages_follows_end_cursor_until_limit(self):
+        pages = [
+            {'items': [{'event_id': 'e1', 'message': 'one'}],
+             'has_next_page': True, 'end_cursor': 'cursor+one='},
+            {'items': [{'event_id': 'e2', 'message': 'two'}],
+             'has_next_page': True, 'end_cursor': 'cursor+two='},
+            {'items': [{'event_id': 'e3', 'message': 'three'}],
+             'has_next_page': False, 'end_cursor': None},
+        ]
+        self.urlopen.side_effect = [fake_response(p) for p in pages]
+        code, out = run(self.argv('messages', 's9', '--limit', '3'))
+        self.assertEqual(code, 0)
+        urls = [call[0][0].full_url for call in self.urlopen.call_args_list]
+        self.assertEqual(len(urls), 3)
+        self.assertIn('after=cursor%2Bone%3D', urls[1])
+        self.assertIn('after=cursor%2Btwo%3D', urls[2])
+        result = json.loads(out)
+        self.assertEqual([m['event_id'] for m in result['messages']], ['e1', 'e2', 'e3'])
+        self.assertFalse(result['has_next_page'])
+
+    def test_messages_stops_paging_once_limit_reached(self):
+        pages = [
+            {'items': [{'event_id': 'e1', 'message': 'one'},
+                       {'event_id': 'e2', 'message': 'two'}],
+             'has_next_page': True, 'end_cursor': 'c1'},
+        ]
+        self.urlopen.side_effect = [fake_response(p) for p in pages]
+        code, out = run(self.argv('messages', 's9', '--limit', '2'))
+        self.assertEqual(code, 0)
+        self.assertEqual(self.urlopen.call_count, 1)
+        self.assertIn('first=2', self.request().full_url)
+        self.assertTrue(json.loads(out)['has_next_page'])
+
+    def test_messages_errors_on_unexpected_envelope(self):
+        self.urlopen.return_value = fake_response({'session': {'nested': True}})
+        code, out = run(self.argv('messages', 's9'))
+        self.assertEqual(code, 2)
+        result = json.loads(out)
+        self.assertIn('unexpected response shape', result['error'])
 
     def test_list_reads_items(self):
         self.urlopen.return_value = fake_response({
@@ -175,7 +215,7 @@ class RequestConstructionTest(unittest.TestCase):
         })
         code, out = run(self.argv('list', '--limit', '3'))
         self.assertEqual(code, 0)
-        self.assertTrue(self.request().full_url.endswith('/sessions?limit=3'))
+        self.assertTrue(self.request().full_url.endswith('/sessions?first=3'))
         result = json.loads(out)
         self.assertEqual(result['sessions'][0]['session_id'], 'a')
         self.assertEqual(result['total'], 1)

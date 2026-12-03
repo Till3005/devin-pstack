@@ -7,6 +7,11 @@ the project's first ground-truth cloud capability map; earlier claims
 rested on documentation and name matching. Treat this as a dated
 snapshot — the catalog can drift with accounts and rollouts.*
 
+*Round 2 (same day, session `a487374bdb5542e8af94d276fc12f4a2`, lite
+mode) depth-probed the verified tools and recorded exact parameter
+shapes — see the annotated sections below and
+[verification-matrix.md](./verification-matrix.md) for verdicts.*
+
 Seven tools are directly callable in the session: `__tool_search__`,
 `message_user`, `read_page_content`, `run_workflow`, `scripted_tools`,
 `stop`, `testing_agent`. The 121 below load through `scripted_tools`.
@@ -36,6 +41,16 @@ Sessions: `devin_session_create`, `devin_session_events`,
 `devin_session_insights`, `devin_session_interact`,
 `devin_session_search`
 
+`devin_session_search` (verified, round 2): BM25 `query` over session
+titles and messages — matches exact words only. Filters: `user_ids`,
+`origins`, `category`, `tags`, timestamps, `parent_session_id`,
+`session_ids`. Paginated `first`/`after`. Returns PR URLs with states.
+
+`devin_session_insights` (verified, round 2): `action` ∈
+`list`/`get`/`generate`; `session_id` required for `get`/`generate`.
+`get` returns title/status/url and session fields; the analysis blob
+exists only after `generate` — it is generate-then-poll, not eager.
+
 Scheduling and automations: `devin_automation_manage`,
 `devin_reminder_manage`, `devin_schedule_manage`,
 `devin_playbook_manage`
@@ -64,9 +79,32 @@ session insights/search/interact.
 `get_workflow_output`, `kill_workflow`, `message_workflow_agent`,
 `read_subagent`, `set_workflow_agent_soft_time_limit`
 
-`run_workflow` itself is directly callable, not cataloged. Its
-parameters are `script_path`, `workflow_name`, `run_id` (verified;
-execution untested).
+`run_workflow` itself is directly callable, not cataloged. Verified
+end to end in round 2 (run `wfr-5e47ef80a1b64fe283b723f278d24375`).
+
+- Parameters: `workflow_name` (str, ≤100 chars, `[a-zA-Z0-9_-]`),
+  `script_path` (absolute path; file is read once at start), `run_id`
+  (optional `"wfr-..."` to resume an existing run).
+- Script format: must define `async def main()` whose first call is
+  `await register_workflow(meta)` and end with `asyncio.run(main())`.
+- `agent(prompt, phase, schema, label?, mode?, repos?, vm_mode?,
+  session_id?, soft_time_limit_minutes?)` — `mode` ∈
+  `normal`/`fast`/`lite`/`ultra`/`fusion`; `lite` works for trivial
+  units. Each `agent()` call spawns a real child session.
+- Returns `run_id` immediately; completion arrives in-session as a
+  `<workflow_completion_notification>` event.
+- `get_workflow_output(run_id, timeout_secs? ≤ 7 days)`: final output
+  once finished; while running, a progress snapshot (agent statuses +
+  `log()` lines + per-phase ACU rollup).
+- `kill_workflow`, `message_workflow_agent`, and
+  `set_workflow_agent_soft_time_limit` exist for mid-run control —
+  schemas captured, untested (the round-2 run finished too fast to
+  need them).
+- Environment: the workflow shim bootstrap uses `int | None`, so
+  `python3` must resolve to ≥3.10 on the session box — macOS system
+  python3.9 crashes `_bootstrap.py` (TypeError, line 97). Fix on such a
+  box: point `python3` at a newer interpreter (e.g. symlink to
+  homebrew python3.12); resume then succeeded in ~60s.
 
 ## Browser and computer (4)
 
@@ -84,6 +122,20 @@ execution untested).
 `view_image`, `describe_audio`, `generate_image`,
 `html_artifact_create`, `html_artifact_compile`
 
+`generate_image` (verified, round 2): `{prompt, output_path?,
+input_image_paths? ≤16, quality?: low/medium/high, size?: "WxH"}` —
+saves the file locally AND returns the image inline. Backend:
+`gpt-image-2.6-flare`.
+
+`html_artifact` (verified, round 2): two-step —
+`html_artifact_create(body_path, template)` writes a starter body plus
+`/tmp/kit.d.ts` component reference; edit the body;
+`html_artifact_compile(body_path, output_path, data_path?,
+overwrite?, screenshot?, screenshot_width?)` produces a self-contained
+HTML file (max 35 MB). Templates: `data_report`, `diagram`,
+`process_plan`, `blank`. The `devin-artifact` skill documents the
+component kit.
+
 ## MCP (4)
 
 `mcp_call_tool`, `mcp_list_servers`, `mcp_list_tools`,
@@ -94,9 +146,19 @@ execution untested).
 `skill_invoke`, `skill_list`, `skill_search`,
 `search_skills_and_knowledge`, `memory_sync`
 
+`memory_sync` (verified, round 2): memory is plain Markdown in a
+per-user git checkout (`~/memory/<user>/`); entries are one-line
+bullets with `[source/added/confidence]` tags. There are no keys,
+scopes, or TTL — persistence is the git repo itself. `memory_sync`
+git-commits and merges (returned "Synced 7 files"); deletion = edit
+the file and sync again.
+
 ## Tasks (4)
 
 `task_create`, `task_get`, `task_list`, `task_update`
+
+Full CRUD round-trip verified in round 2 (create → list read-back →
+update state transitions), real task IDs returned.
 
 ## Communication and session control (13)
 
@@ -104,3 +166,10 @@ execution untested).
 `extend_context`, `fetch_pr_template`, `manage_plugin`,
 `propose_new_repo`, `rename_title`, `request_local_machine`,
 `rotate_session`, `web_get_contents`, `web_search`
+
+`propose_new_repo` (probed, round 2): `{name (no owner prefix),
+description?, private? default true}` — but it only sends the user a
+click-card; autonomous repo creation is impossible and the tool
+description forbids CLI or provider-API workarounds ("This is the only
+way to create one"). Do not plan workflows that need a repo created
+inside the session.

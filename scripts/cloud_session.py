@@ -13,6 +13,7 @@ import json
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -133,22 +134,61 @@ def status(auth: dict[str, str], args: argparse.Namespace) -> dict:
     return session_summary(data)
 
 
+def page_items(data: Any, resource: str) -> list:
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict) and isinstance(data.get('items'), list):
+        return data['items']
+    keys = sorted(data) if isinstance(data, dict) else type(data).__name__
+    raise ApiError(f'unexpected response shape for {resource}: keys={keys}')
+
+
+def paged_items(auth: dict[str, str], resource: str, limit: int) -> tuple[list, bool, Any]:
+    # The v3 pagination contract is `first` (page size, max 200) + `after`
+    # (end_cursor of the previous page). `limit` is not a real parameter and
+    # the server silently ignores it, so it must never be sent.
+    items: list = []
+    after: str | None = None
+    more = False
+    total = None
+    while len(items) < limit:
+        query = f'?first={min(limit - len(items), 200)}'
+        if after is not None:
+            query += '&after=' + urllib.parse.quote(after, safe='')
+        data = api_request(auth, 'GET', resource + query)
+        items.extend(page_items(data, resource))
+        previous = after
+        if isinstance(data, dict):
+            more = bool(data.get('has_next_page'))
+            total = data.get('total', total)
+            after = data.get('end_cursor')
+        else:
+            more = False
+            after = None
+        # A stuck cursor would page forever; bail out and report what we have.
+        if not more or not after or after == previous:
+            break
+    if len(items) > limit:
+        items = items[:limit]
+        more = True
+    return items, more, total
+
+
 def messages(auth: dict[str, str], args: argparse.Namespace) -> dict:
-    data = api_request(auth, 'GET', f"/v3/organizations/{auth['org_id']}/sessions/{args.session_id}/messages?limit={args.limit}")
-    items = data.get('items') if isinstance(data, dict) else data
+    resource = f"/v3/organizations/{auth['org_id']}/sessions/{args.session_id}/messages"
+    items, more, _ = paged_items(auth, resource, args.limit)
     return {
         'session_id': args.session_id,
-        'has_next_page': data.get('has_next_page') if isinstance(data, dict) else None,
-        'messages': [message_summary(item, args.max_chars) for item in (items or [])],
+        'has_next_page': more,
+        'messages': [message_summary(item, args.max_chars) for item in items],
     }
 
 
 def list_sessions(auth: dict[str, str], args: argparse.Namespace) -> dict:
-    data = api_request(auth, 'GET', f"/v3/organizations/{auth['org_id']}/sessions?limit={args.limit}")
-    items = data.get('items') if isinstance(data, dict) else data
+    items, _, total = paged_items(auth, f"/v3/organizations/{auth['org_id']}/sessions", args.limit)
     return {
-        'total': data.get('total') if isinstance(data, dict) else None,
-        'sessions': [session_summary(item) for item in (items or [])],
+        'total': total,
+        'sessions': [session_summary(item) for item in items],
     }
 
 
