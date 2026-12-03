@@ -549,6 +549,15 @@ class DiscoverTest(unittest.TestCase):
         self.assertIn('nonce is empty', json.loads(out)['error'])
         self.api.assert_not_called()
 
+    def test_discover_preserves_nonce_whitespace_when_matching(self):
+        self.api.side_effect = [
+            self.sessions_page([self.worker()]),
+            self.messages_page(('user', 'WORKER zabc do the task')),
+        ]
+        code, out = run(self.argv('discover', ' abc'))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out), [])
+
     def test_discover_empty_session_list(self):
         self.api.return_value = self.sessions_page([])
         code, out = run(self.argv('discover', 'nonce-1'))
