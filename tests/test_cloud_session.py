@@ -648,6 +648,21 @@ class DrainTransientTest(unittest.TestCase):
         # refresh costs one incremental page regardless of the 450-event history.
         self.assertEqual(afters, [None, 'c1', 'c2', 'c3', 'c3', 'c4'])
 
+    def test_drain_keeps_final_assistant_when_followups_fill_the_retained_tail(self):
+        self.api.side_effect = [
+            self.settled(),
+            {'items': [
+                {'event_id': 'e0', 'source': 'devin', 'message': 'result'},
+                {'event_id': 'e1', 'source': 'user', 'message': 'follow-up one'},
+                {'event_id': 'e2', 'source': 'user', 'message': 'follow-up two'},
+            ], 'has_next_page': False, 'end_cursor': 'c1'},
+        ]
+        code, out = run(self.argv('drain', 's9', '--max-messages', '2'))
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertEqual([m['message'] for m in result['final_messages']], ['result'])
+        self.assertTrue(result['transcript_truncated'])
+
     def test_drain_retries_urlerror_with_a_socket_reason(self):
         self.api.side_effect = [
             urllib.error.URLError(TimeoutError('timed out')),

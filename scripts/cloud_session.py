@@ -332,6 +332,8 @@ class TranscriptCheckpoint:
         self.after: str | None = None
         self.has_devin = False
         self.incomplete = False
+        self.assistant_tail: list = []
+        self.previous_source = None
 
     def key(self, item: dict) -> str:
         event_id = item.get('event_id')
@@ -355,8 +357,16 @@ class TranscriptCheckpoint:
                 self.seen_keys.add(key)
                 self.scanned_count += 1
                 self.items.append(item)
-                if item.get('source') == 'devin':
+                source = item.get('source')
+                if source == 'devin':
                     self.has_devin = True
+                    if self.previous_source == 'devin':
+                        self.assistant_tail.append(item)
+                    else:
+                        self.assistant_tail = [item]
+                    if len(self.assistant_tail) > self.max_items:
+                        self.assistant_tail = self.assistant_tail[-self.max_items:]
+                self.previous_source = source
             if self.max_items <= 0:
                 self.items = []
             elif len(self.items) > self.max_items:
@@ -461,7 +471,7 @@ def drain(auth: dict[str, str], args: argparse.Namespace) -> dict:
         'polls': polls,
         'transcript_truncated': transcript.truncated(),
         'final_messages': [message_summary(item, args.max_chars)
-                           for item in final_assistant_messages(transcript.items)],
+                           for item in transcript.assistant_tail],
     }
     if transient_failures:
         result['transient_failures'] = transient_failures
