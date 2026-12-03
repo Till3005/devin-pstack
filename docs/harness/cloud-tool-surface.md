@@ -17,6 +17,11 @@ human-started `free-for-teams` mode, zero quota) re-enumerated the
 whole surface — 135 tools — and re-ran the read-only probes. See the
 free-mode diff below.*
 
+*Round 4 (same day, same session) behaviorally verified the mutating
+git tools end to end against the disposable private repo
+`Till3005/pstack-probe-sandbox` and captured their verbatim parameter
+schemas — see the schema reference under Git below.*
+
 Seven tools are directly callable in the round-1 fusion session:
 `__tool_search__`, `message_user`, `read_page_content`, `run_workflow`,
 `scripted_tools`, `stop`, `testing_agent`. The 121 below load through
@@ -60,8 +65,42 @@ Against the fusion surface above (121 cataloged + 7 direct = 128):
 
 The full babysit set exists: `git_view_pr`, `git_pr_checks`,
 `git_take_over_pr`, `git_stack`, `git_pr_events`, `git_comment_on_pr`.
-Read tools return real data (verified against cli/cli#15213). Mutating
-tools are existence-verified only.
+Read tools return real data (verified against cli/cli#15213). The
+mutating set is verified end to end (round 4): PR create → comment →
+read-back → takeover → stack → events → close ran against a
+disposable private repo.
+
+#### Mutator schemas (round 4, verbatim)
+
+Captured from `list_tools()` in the free session — undocumented
+elsewhere:
+
+```text
+tools.git_comment_on_pr(*, repo: str, pull_number: int, body: str, path: str | None = None, line: int | None = None, side: str | None = None, commit_id: str | None = None, in_reply_to: str | None = None, resolve_thread_id: str | None = None)
+tools.git_take_over_pr(*, repo: str, pull_number: int)
+tools.git_stack(*, action: str, repo: str, pr_numbers: list | None = None, stack_number: int | None = None, pull_number: int | None = None)
+tools.git_pr_events(*, repo: str, pull_number: int, category: str, cursor: str | None = None)
+tools.git_create_pr(*, draft: bool, base_branch: str, body: str, head_branch: str, repo: str, title: str, author_user_id: str, labels: list | None = None)
+tools.git_close_pr(*, repo: str, pull_number: int)
+tools.git_repo_info(*, repo: str)
+```
+
+Behavioral facts from the same probes:
+
+- `git_create_pr` has a hidden required param: `author_user_id` — a
+  call without it fails schema validation.
+- `git_comment_on_pr` doubles as the inline-review tool — `path`,
+  `line`, `side`, `commit_id`, `in_reply_to`, and `resolve_thread_id`
+  address review threads, not just the PR conversation.
+- `git_stack` action `create` requires `pr_numbers` with at least 2
+  PRs ordered bottom-to-top (verbatim validation error); a single-PR
+  stack cannot be created.
+- `git_pr_events` paginates per `category` with `cursor`; a full
+  listing ends with `This is the last page of <category>.`
+- `git_close_pr` closes without merging — cleanup left the sandbox
+  `main`-only.
+- `git_explain_repo_access` requires an account ID (`Explain repo
+  access failed: Account ID is required`).
 
 ## Devin platform (34)
 
