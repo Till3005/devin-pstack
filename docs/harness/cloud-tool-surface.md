@@ -22,6 +22,14 @@ git tools end to end against the disposable private repo
 `Till3005/pstack-probe-sandbox` and captured their verbatim parameter
 schemas — see the schema reference under Git below.*
 
+*Round 5 (same day, same session) swept the 29 never-probed tools:
+threat search, the review/billing/schedule/MCP suite, org and self
+reads, shared files, and `describe_audio` ran behaviorally; eight
+tier-b mutator schemas were captured without invocation. Verbatim
+schemas and verdicts are in the round-5 section at the end. A new
+boundary surfaced: shared-file subscribe/delete return a
+permission-pending response instead of executing.*
+
 Seven tools are directly callable in the round-1 fusion session:
 `__tool_search__`, `message_user`, `read_page_content`, `run_workflow`,
 `scripted_tools`, `stop`, `testing_agent`. The 121 below load through
@@ -240,3 +248,72 @@ click-card; autonomous repo creation is impossible and the tool
 description forbids CLI or provider-API workarounds ("This is the only
 way to create one"). Do not plan workflows that need a repo created
 inside the session.
+
+## Round-5 sweep — novel-target verdicts (free session `08043ad6`)
+
+All 29 never-probed targets were confirmed present on the free
+surface. What ran behaviorally, verbatim where quoted:
+
+- `devin_session_interact` — VERIFIED. Schema:
+  `(*, action: get|message|sleep|terminate|archive|unarchive|get_messages|get_attachments|set_tags|rename|forward_to_slack, session_id: str|list, summary?: bool, first?: int, after?: str)`.
+  `get` on the probing session returned live running/working status.
+  With `session_id` accepting a list and message/sleep/terminate/
+  set_tags/rename/forward_to_slack actions, any session is a control
+  plane over other sessions — cloud-side orchestration between
+  sessions does not require the REST API.
+- `devin_threat_search` — VERIFIED live feed, not a stub: `Total:
+  1000`, `Showing 5`; first hit "BO Team exploits Log4Shell
+  (CVE-2021-44228) in unpatched VMware vCenter 7.0.3".
+- Review/billing suite — VERIFIED read paths.
+  `devin_review_settings_manage` returned real settings: "Posted to
+  the PR: bugs, security", CI checks on, PR link on, effort normal,
+  spend managed default. `devin_reviewer_manage`: "No custom
+  reviewers yet." `devin_review_billing_manage` (`*, action:
+  list|set|delete`, `first=50`, `after?`, `git_connection_id?`,
+  `repo_name?`, `target_org_id?`, `target_budget_id?`) 404'd on
+  `repo-billing-rules`. `devin_billing_tag_manage`: "billing tags
+  are not enabled for this organization". `devin_review_manage` was
+  not read — every read action requires `pr_url`, and repo access
+  was forbidden on the org connection.
+- `devin_schedule_manage` — valid empty: "No scheduled sessions
+  found."
+- `devin_mcp_server_manage` — NO `list` action. The schema offers
+  only `install|resolve_install|update|delete|enable|disable`, so
+  installed MCP servers cannot be enumerated read-only from inside
+  a session.
+- Org reads — `devin_environment_current`: standalone environments
+  not enabled; no organization-wide blueprint ("No
+  organization-wide blueprint found"). `list_secrets` returns names
+  only — `GOOGLE_PASSWORD`, `X_passwordreal` on this org; values are
+  never exposed. `devin_user_list`: one user, admin.
+  `devin_session_events` + `devin_session_interact get` returned
+  the session itself; `selected_devin_mode: free-for-teams` is
+  annotated by the session as a picker selection, not runtime
+  confirmation.
+- `devin_shared_file_manage` + `shared_file_sync` (`*, name?: str,
+  note?: str, urgent?: bool`) — PARTIAL. File create and read-back
+  verified byte-exact, but `subscribe` and `delete` both returned
+  "Permission requested... This action has NOT happened yet" — a
+  permission-pending surface where the tool requests an interactive
+  grant instead of executing. `shared_file_sync` was unusable (no
+  synced file existed). Cleanup of the probe file
+  `ctx-2fed644340698280b1e096cc86854fd1.md`
+  (`sf-c2c1b17ef929452fb24dbae4f18caaef`) is unconfirmed — the
+  delete is pending, not done.
+- `describe_audio` — VERIFIED behaviorally: a real wav analyzed to
+  "There is no speech present; a [sound] can be heard at 00:00.",
+  deleted after.
+- Tier-b schemas captured, NEVER invoked (invoke-risk discipline
+  held): `rotate_session`, `request_local_machine`,
+  `devin_bot_create`, `manage_plugin`, `kill_workflow`,
+  `message_workflow_agent`, `get_workflow_output`,
+  `set_workflow_agent_soft_time_limit`. `manage_plugin` has no
+  read-only action (`create|update|delete|install|uninstall`). The
+  drained report carried only the three compact schemas transcribed
+  above; the remaining tier-b bodies stayed in-session under the
+  4000-char event cap, so they are recorded but not quoted here.
+- Judgment-tier skips, recorded for future probe design:
+  `extend_context` mutates the context budget;
+  `save_browser_profile` persists browser state;
+  `code_scan_setup_form` renders human UI; `devin_blueprint_test`
+  provisions an authoring VM.

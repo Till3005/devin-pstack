@@ -8,6 +8,8 @@ The cloud-lane tool names referenced by skills (`devin_session_create`, `devin_s
 
 Round 4 of the same verification arc (free-for-teams session `08043ad6`) closed the mutating-git gap against the disposable private repo `Till3005/pstack-probe-sandbox` — `git_create_pr`, `git_comment_on_pr`, `git_take_over_pr`, `git_stack`, `git_pr_events`, and `git_close_pr` all exercised end to end; verbatim schemas live in [cloud-tool-surface.md](./cloud-tool-surface.md). Two durable environment facts measured there: `gh` inside a cloud session is unauthenticated (`To get started with GitHub CLI, please run: gh auth login` / `populate the GH_TOKEN environment variable`), so the `git_*` tools are the sole git control plane in cloud; and `git_explain_repo_access` requires an account ID.
 
+Round 5 (same session) swept the 29 never-probed tools — verdicts in [verification-matrix.md](./verification-matrix.md). Two facts change how orchestration should be designed. First, `devin_session_interact` is a session-internal control plane: its schema takes `action: get|message|sleep|terminate|archive|unarchive|get_messages|get_attachments|set_tags|rename|forward_to_slack` with `session_id: str|list`, so any cloud session can read, message, and control other sessions without the REST API — cloud-side orchestration can live inside a free session. Second, cloud sessions have a permission-pending boundary: `devin_shared_file_manage` `subscribe`/`delete` returned `Permission requested... This action has NOT happened yet` — mutations of that class stall on an interactive grant, so unattended probes must treat them as non-completing.
+
 ## Execution lanes
 
 | Lane | Where it runs | What it means |
