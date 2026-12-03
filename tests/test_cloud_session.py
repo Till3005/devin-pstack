@@ -499,12 +499,30 @@ class DiscoverTest(unittest.TestCase):
             'matched': True,
         }])
 
+    def test_discover_matches_unicode_nonce_in_dict_message(self):
+        self.api.side_effect = [
+            self.sessions_page([self.worker()]),
+            self.messages_page(('user', {'text': 'WORKER café do the task'})),
+        ]
+        code, out = run(self.argv('discover', 'café'))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)[0]['session_id'], 's1')
+
     def test_discover_returns_empty_when_nonce_absent(self):
         self.api.side_effect = [
             self.sessions_page([self.worker()]),
             self.messages_page(('user', 'WORKER other do the task')),
         ]
         code, out = run(self.argv('discover', 'nonce-1'))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out), [])
+
+    def test_discover_null_message_does_not_match_null_nonce(self):
+        self.api.side_effect = [
+            self.sessions_page([self.worker()]),
+            self.messages_page(('user', None)),
+        ]
+        code, out = run(self.argv('discover', 'null'))
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out), [])
 
@@ -521,6 +539,12 @@ class DiscoverTest(unittest.TestCase):
 
     def test_discover_rejects_empty_nonce_before_any_request(self):
         code, out = run(self.argv('discover', ''))
+        self.assertEqual(code, 2)
+        self.assertIn('nonce is empty', json.loads(out)['error'])
+        self.api.assert_not_called()
+
+    def test_discover_rejects_whitespace_only_nonce_before_any_request(self):
+        code, out = run(self.argv('discover', ' \t\n'))
         self.assertEqual(code, 2)
         self.assertIn('nonce is empty', json.loads(out)['error'])
         self.api.assert_not_called()

@@ -250,11 +250,14 @@ def message_text(item: dict) -> str:
     text = item.get('message')
     if isinstance(text, str):
         return text
-    return json.dumps(text, sort_keys=True)
+    if text is None:
+        return ''
+    return json.dumps(text, sort_keys=True, ensure_ascii=False)
 
 
 def discover(auth: dict[str, str], args: argparse.Namespace) -> list:
-    if not args.nonce:
+    nonce = args.nonce.strip()
+    if not nonce:
         raise ConfigError('nonce is empty')
     sessions, _, _ = paged_items(auth, f"/v3/organizations/{auth['org_id']}/sessions", args.scan)
     matches = []
@@ -265,7 +268,7 @@ def discover(auth: dict[str, str], args: argparse.Namespace) -> list:
         resource = f"/v3/organizations/{auth['org_id']}/sessions/{session_id}/messages"
         items, _, _ = paged_items(auth, resource, 20)
         first_user = next((item for item in items if item.get('source') == 'user'), None)
-        if first_user is None or args.nonce not in message_text(first_user):
+        if first_user is None or nonce not in message_text(first_user):
             continue
         match = {'session_id': session_id, 'matched': True}
         for key in ('title', 'status', 'created_at'):
