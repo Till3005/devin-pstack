@@ -276,12 +276,20 @@ class RequestConstructionTest(unittest.TestCase):
         self.assertEqual(self.urlopen.call_count, 1)
 
     def test_messages_tail_zero_limit_prints_nothing(self):
-        self.urlopen.side_effect = [fake_response(p) for p in self.tail_pages()]
         code, out = run(self.argv('messages', 's9', '--limit', '0', '--tail'))
         self.assertEqual(code, 0)
         result = json.loads(out)
         self.assertEqual(result['messages'], [])
-        self.assertTrue(result['has_next_page'])
+        self.assertFalse(result['has_next_page'])
+        self.assertEqual(self.urlopen.call_count, 0)
+
+    def test_messages_tail_negative_limit_prints_nothing_without_requests(self):
+        code, out = run(self.argv('messages', 's9', '--limit', '-1', '--tail'))
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertEqual(result['messages'], [])
+        self.assertFalse(result['has_next_page'])
+        self.assertEqual(self.urlopen.call_count, 0)
 
     def test_messages_tail_defaults_to_false(self):
         args = cloud_session.build_parser().parse_args(['messages', 's9'])

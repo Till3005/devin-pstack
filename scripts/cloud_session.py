@@ -176,6 +176,10 @@ def paged_items(auth: dict[str, str], resource: str, limit: int,
     # oldest-first, so the newest messages only exist on the final page:
     # tail mode walks the cursor to the end and keeps the last `limit`
     # items, while the default head mode stops as soon as `limit` is filled.
+    if limit <= 0:
+        # An empty page needs no API data; without a response there is no
+        # evidence of another page, matching head mode's zero-call result.
+        return [], False, None
     items: list = []
     after: str | None = None
     more = False
@@ -197,12 +201,7 @@ def paged_items(auth: dict[str, str], resource: str, limit: int,
         # A stuck cursor would page forever; bail out and report what we have.
         if not more or not after or after == previous:
             break
-    if tail and limit <= 0:
-        # items[-0:] is the whole list, not the empty page a zero limit means.
-        if items:
-            more = True
-        items = []
-    elif len(items) > limit:
+    if len(items) > limit:
         # `more` keeps one meaning in both modes: messages exist beyond the
         # printed page — newer ones in head mode, older ones in tail mode.
         items = items[-limit:] if tail else items[:limit]
