@@ -4,7 +4,7 @@ pstack was written for Cursor. devin-pstack keeps the user-facing skill names bu
 
 ## Cloud tool verification
 
-The cloud-lane tool names referenced by skills (`devin_session_create`, `devin_session_search`, `devin_session_interact`, `devin_session_events`, `devin_reminder_manage`, `devin_automation_manage`) are verified against the official Devin MCP documentation (docs.devin.ai/work-with-devin/devin-mcp, 2026-12-01). The reminder semantics the playbooks use — RRULE with mandatory `UNTIL`, `COUNT=1` for one-shot — match the documented API exactly. The MCP also exposes a wait primitive that blocks until child sessions finish in one call; cloud playbooks currently pace coordination with reminder heartbeats, which is correct but conservative — adopting the wait primitive is a noted enhancement, pending cloud-session behavioral verification.
+The cloud-lane tool names referenced by skills (`devin_session_create`, `devin_session_search`, `devin_session_interact`, `devin_session_events`, `devin_reminder_manage`, `devin_automation_manage`) were verified against the official Devin MCP documentation (docs.devin.ai/work-with-devin/devin-mcp, 2026-12-01), then verified live inside a cloud session on 2026-12-03 (`8714671f4a44403cb987cf5de1faccd0`; full 121-tool catalog in [cloud-tool-surface.md](./cloud-tool-surface.md)). The reminder semantics the playbooks use — RRULE with mandatory `UNTIL`, `COUNT=1` for one-shot — match the documented API, and a one-shot reminder was observed waking the session ~1 minute after schedule. `run_workflow` exists with parameters `script_path`, `workflow_name`, `run_id`; execution itself is untested. The MCP also exposes a `wait` primitive that blocks until child sessions finish in one call; cloud playbooks currently pace coordination with reminder heartbeats, which is correct but conservative — adopting the wait primitive is a noted enhancement, pending cloud-session behavioral verification.
 
 ## Execution lanes
 
@@ -64,7 +64,7 @@ Cloud agent modes and local model ids are different domains.
 | `model:` slug or effort name | `devin_mode`: `ultra`, `fusion`, `normal`, `fast`, `fast-ultra`, `lite`, `swe-2-medium`, `swe-2-high`, `swe-2-max` | Custom subagent profile `model` (a real `devin models` slug), or default subagent model |
 | Role mapping | `cloud_modes` in `~/.devin/rules/pstack-models.md` | `local_profiles` in the same rule |
 
-`run_subagent` takes a profile, not `devin_mode`. `/setup-pstack` writes the two sections separately.
+`run_subagent` takes a profile, not `devin_mode`. `/setup-pstack` writes the two sections separately. The `swe-2-*` modes are schema-valid but not enabled for every account; the server's rejection text is the authoritative mode list (verified 2026-12-03).
 
 ## Memory and recall
 

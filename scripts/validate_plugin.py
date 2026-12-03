@@ -15,6 +15,7 @@ CLOUD_TOOLS = [
     'devin_automation_manage', 'devin_reminder_manage', 'devin_review_manage', 'devin_session_gather',
     'devin_schedule_manage', 'devin_playbook_manage', 'devin_knowledge_manage', 'run_workflow',
     'git_take_over_pr', 'git_pr_checks', 'git_stack', 'git_view_pr',
+    'git_pr_events', 'git_comment_on_pr',
 ]
 LANE_TOKENS = ['cloud-native', 'local-full', 'blocked']
 AGENT_ALLOWED_FIELDS = {'name', 'description', 'model', 'allowed-tools', 'tools', 'max-nesting'}

@@ -24,7 +24,7 @@ The managed install covers cloud sessions (local symlinks do not exist inside cl
 
 pstack uses different mechanisms in Cloud and Desktop local sessions:
 
-- Cloud lanes use Devin agent modes (`devin_mode` on cloud session creation): `ultra`, `fusion`, `normal`, `fast`, `fast-ultra`, `lite`, and the `swe-2-medium`/`swe-2-high`/`swe-2-max` tiers. These are agent modes, not CLI model slugs — `devin models` is a different namespace.
+- Cloud lanes use Devin agent modes (`devin_mode` on cloud session creation): `ultra`, `fusion`, `normal`, `fast`, `fast-ultra`, `lite`, and the `swe-2-medium`/`swe-2-high`/`swe-2-max` tiers. These are agent modes, not CLI model slugs — `devin models` is a different namespace. The schema enum and account availability are two layers: the `swe-2-*` tiers are schema-valid but not enabled for every account (verified 2026-12-03). A `devin_session_create` rejection message is the only authoritative mode list; the tool's own docs lag.
 - Desktop local subagents use profiles. `run_subagent` does not accept `devin_mode`.
 - Durability, automations, fleet verification, and PR watching all run locally: launchd scheduling, Docker lanes, and `gh`-driven loops.
 - Same-machine exploration, edits, verification, local UI control, and local recall runs locally in the `local-full` lane.
