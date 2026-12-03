@@ -2,6 +2,27 @@
 
 All notable changes to this port. Since 1.0.0, versioning follows the port rather than upstream pstack; older entries retain their upstream-tracking `+devin.N` names.
 
+## [1.4.2] — the corrected release
+
+Claims get audited against the systems they describe: the published
+"lite is free" reading is retracted and the real billing model is
+documented, `cloud_session.py` paginates the way the v3 API actually
+behaves, and `local_sessions.py` reads session history as the forest
+it is. Round 2 of the cloud depth write-back lands verified tool
+details across the matrix and the capability catalog.
+
+### Added
+- `local_sessions.py` `list` subcommand: enumerates the most recent N sessions (`--limit`, `--days`, same workspace flags as `search`) with id/title/workspace/timestamps/message_count, so surveys need no seed query.
+- Round-2 cloud depth write-back in `docs/harness/cloud-tool-surface.md`: `run_workflow` verified executing with full parameter shapes (script format, `agent()` signature with per-phase modes, `workflow_completion_notification`, per-phase ACU rollup); `memory_sync` git-checkout data model; `testing_agent` mode-dependence; session search/insights; task CRUD; `generate_image` params; `html_artifact` two-step templates.
+
+### Changed
+- `cloud_session.py`: strict envelope validation — a dict response lacking `items` raises `ApiError` naming the envelope keys instead of rendering as a misleading empty list.
+
+### Fixed
+- The v1.4.1 "lite is free" claim is retracted: `acus_consumed` is the enterprise meter, and self-serve plans do not meter in ACU at all — they draw plan quota then on-demand credits. Free cloud sessions exist but are interactive-only (the picker's SWE-2.x entries with concurrent quota); the v3 API cannot create free-mode sessions. Corrected in the changelog, matrix, setup guide, execution router, and `setup-pstack`.
+- `cloud_session.py`: real v3 pagination — `first`/`after` replace the `limit` parameter the server silently ignored; `messages` and `list` follow cursors until the requested limit with a stuck-cursor guard, and `has_next_page` reflects the server.
+- `local_sessions.py`: `get`/`search` read only the session's main chain — `message_nodes` is a forest whose subagent chains re-record the shared prefix, inflating kickoffs ~5x; walk `parent_node_id` from `main_chain_id`, falling back to all nodes when the head is unknown. Workspace-scoped search with zero results prints a parent-workspace hint to stderr while stdout stays pure JSON.
+
 ## [1.4.1] — the empirical release
 
 > **Correction (2026-12-03, same day):** the "0.0 ACU" readings below were
