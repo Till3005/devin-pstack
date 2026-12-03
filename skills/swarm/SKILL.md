@@ -49,7 +49,7 @@ An opt-in worker substrate under `local-full`, not a lane and never an automatic
 
 - The parent writes N briefs (N ≤ the plan's free concurrency cap, Pro 2 / Max 4), each opening with `WORKER <nonce>:` on the first line and closing with a `RESULT: PASS|ISSUES|BLOCKED` report-back contract.
 - The user starts one free session per brief and pastes one brief each. Never automate the start click — it is the only compliant path, and a scripted start burns paid quota instead.
-- Match workers to sessions by nonce in `scripts/cloud_session.py list` titles, then drain with `scripts/cloud_session.py drain <session_id>`: it polls until the session settles and prints the final assistant message(s). A mid-task idle suspension reports `timed_out` or a missing `RESULT:` — nudge it with `scripts/cloud_session.py send <session_id> <text>` or record a gap.
+- Match workers to sessions by nonce in `scripts/cloud_session.py list` titles — a title keeps the nonce only from the paste that created the session and never updates on reuse, so a reused session correlates by the recorded session id, not its title — then drain with `scripts/cloud_session.py drain <session_id>`: it polls until the session settles and prints the final assistant message(s). A mid-task idle suspension reports `timed_out` or a missing `RESULT:` — nudge it with `scripts/cloud_session.py send <session_id> <text>` or record a gap.
 - Keep cloud-free workers on public-repo work whose output is text or a PR — nothing local reaches the cloud VM, and secrets never go in briefs.
 
 ### blocked
