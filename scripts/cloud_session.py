@@ -254,6 +254,8 @@ def message_text(item: dict) -> str:
 
 
 def discover(auth: dict[str, str], args: argparse.Namespace) -> list:
+    if not args.nonce:
+        raise ConfigError('nonce is empty')
     sessions, _, _ = paged_items(auth, f"/v3/organizations/{auth['org_id']}/sessions", args.scan)
     matches = []
     for session in sessions:

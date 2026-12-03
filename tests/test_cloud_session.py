@@ -519,6 +519,12 @@ class DiscoverTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out), [])
 
+    def test_discover_rejects_empty_nonce_before_any_request(self):
+        code, out = run(self.argv('discover', ''))
+        self.assertEqual(code, 2)
+        self.assertIn('nonce is empty', json.loads(out)['error'])
+        self.api.assert_not_called()
+
     def test_discover_empty_session_list(self):
         self.api.return_value = self.sessions_page([])
         code, out = run(self.argv('discover', 'nonce-1'))
