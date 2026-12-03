@@ -6,72 +6,72 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 
-import cloud_free_session as cfs
+import cloud_pty_session as cps
 
 
 class StripAnsiTest(unittest.TestCase):
     def test_strips_csi_and_keeps_text(self):
-        self.assertEqual(cfs.strip_ansi(b'\x1b[1;32mhello\x1b[0m world'), 'hello world')
+        self.assertEqual(cps.strip_ansi(b'\x1b[1;32mhello\x1b[0m world'), 'hello world')
 
     def test_strips_osc_bel_and_st(self):
-        self.assertEqual(cfs.strip_ansi(b'a\x1b]0;title\x07b'), 'ab')
-        self.assertEqual(cfs.strip_ansi(b'a\x1b]7501;state=idle:app=devin\x1b\\b'), 'ab')
+        self.assertEqual(cps.strip_ansi(b'a\x1b]0;title\x07b'), 'ab')
+        self.assertEqual(cps.strip_ansi(b'a\x1b]7501;state=idle:app=devin\x1b\\b'), 'ab')
 
     def test_strips_dcs_and_charset(self):
-        self.assertEqual(cfs.strip_ansi(b'x\x1bPq;somedata\x1b\\y\x1b(Bz'), 'xyz')
+        self.assertEqual(cps.strip_ansi(b'x\x1bPq;somedata\x1b\\y\x1b(Bz'), 'xyz')
 
     def test_tui_chrome_gone_but_content_stays(self):
         raw = b'\x1b[>1u\r\nfoo \x1b[?25l bar\x1b[?2026h\r\n'
-        self.assertEqual(cfs.strip_ansi(raw), '\r\nfoo  bar\r\n')
+        self.assertEqual(cps.strip_ansi(raw), '\r\nfoo  bar\r\n')
 
 
 class ExtractStatesTest(unittest.TestCase):
     def test_collects_7501_states(self):
         raw = (b'\x1b]7501;state=idle:app=devin\x1b\\noise'
                b'\x1b]7501;state=working:app=devin:msg=VGhpbmtpbmc=\x1b\\')
-        self.assertEqual(cfs.extract_states(raw), ['idle', 'working'])
+        self.assertEqual(cps.extract_states(raw), ['idle', 'working'])
 
     def test_empty_when_absent(self):
-        self.assertEqual(cfs.extract_states(b'plain text'), [])
+        self.assertEqual(cps.extract_states(b'plain text'), [])
 
 
 class ResolveCapabilityTest(unittest.TestCase):
     def test_bare_names_map_to_picker_default_effort(self):
-        self.assertEqual(cfs.resolve_capability('SWE-2 Flash'), 'SWE-2 Flash Medium (Preview)')
-        self.assertEqual(cfs.resolve_capability('SWE-2.1'), 'SWE-2.1 Low (Preview)')
-        self.assertEqual(cfs.resolve_capability('swe-2 flash'), 'SWE-2 Flash Medium (Preview)')
+        self.assertEqual(cps.resolve_capability('SWE-2 Flash'), 'SWE-2 Flash Medium (Preview)')
+        self.assertEqual(cps.resolve_capability('SWE-2.1'), 'SWE-2.1 Low (Preview)')
+        self.assertEqual(cps.resolve_capability('swe-2 flash'), 'SWE-2 Flash Medium (Preview)')
 
     def test_full_names_pass_through(self):
-        self.assertEqual(cfs.resolve_capability('SWE-2.1 High (Preview)'),
+        self.assertEqual(cps.resolve_capability('SWE-2.1 High (Preview)'),
                          'SWE-2.1 High (Preview)')
-        self.assertEqual(cfs.resolve_capability('SWE-2 Flash Max (Ultrafast)'),
+        self.assertEqual(cps.resolve_capability('SWE-2 Flash Max (Ultrafast)'),
                          'SWE-2 Flash Max (Ultrafast)')
 
     def test_paid_and_unknown_names_rejected(self):
         for bad in ('fusion', 'Ultra', 'lite', 'swe-2-1', 'swe-2-medium', 'Gemini',
                     'Gemini 4 Neon', 'Gemini 4 Neon (Preview)', 'gemini 4 neon'):
-            with self.assertRaises(cfs.UsageError, msg=bad):
-                cfs.resolve_capability(bad)
+            with self.assertRaises(cps.UsageError, msg=bad):
+                cps.resolve_capability(bad)
 
     def test_rejection_names_why(self):
-        with self.assertRaises(cfs.UsageError) as ctx:
-            cfs.resolve_capability('Gemini 4 Neon (Preview)')
+        with self.assertRaises(cps.UsageError) as ctx:
+            cps.resolve_capability('Gemini 4 Neon (Preview)')
         self.assertIn('SWE-2.x', str(ctx.exception))
 
 
 class PickerTest(unittest.TestCase):
     def test_down_counts_follow_documented_order(self):
-        self.assertEqual(cfs.picker_down_count('SWE-2.1 Low (Preview)'), 4)
-        self.assertEqual(cfs.picker_down_count('SWE-2 Flash Medium (Preview)'), 5)
-        self.assertEqual(cfs.picker_down_count('Gemini 4 Neon (Preview)'), 6)
+        self.assertEqual(cps.picker_down_count('SWE-2.1 Low (Preview)'), 4)
+        self.assertEqual(cps.picker_down_count('SWE-2 Flash Medium (Preview)'), 5)
+        self.assertEqual(cps.picker_down_count('Gemini 4 Neon (Preview)'), 6)
 
     def test_picker_base_strips_effort_suffix(self):
-        self.assertEqual(cfs.picker_base('SWE-2 Flash High (Ultrafast)'), 'SWE-2 Flash')
-        self.assertEqual(cfs.picker_base('SWE-2.1 Max (Preview)'), 'SWE-2.1')
+        self.assertEqual(cps.picker_base('SWE-2 Flash High (Ultrafast)'), 'SWE-2 Flash')
+        self.assertEqual(cps.picker_base('SWE-2.1 Max (Preview)'), 'SWE-2.1')
 
     def test_picker_base_rejects_paid(self):
-        with self.assertRaises(cfs.UsageError):
-            cfs.picker_base('Fusion')
+        with self.assertRaises(cps.UsageError):
+            cps.picker_base('Fusion')
 
 
 class ConfirmParsingTest(unittest.TestCase):
@@ -79,22 +79,22 @@ class ConfirmParsingTest(unittest.TestCase):
 
     def test_confirm_line_matches_requested_model(self):
         text = ' ❭ /model x\n\n ✓ Capability set to SWE-2 Flash Medium (Preview)\n'
-        self.assertTrue(cfs.confirmed_for(text, self.FLASH))
+        self.assertTrue(cps.confirmed_for(text, self.FLASH))
 
     def test_confirm_for_other_model_does_not_match(self):
         text = ' ✓ Capability set to SWE-2.1 Low (Preview)\n'
-        self.assertFalse(cfs.confirmed_for(text, self.FLASH))
+        self.assertFalse(cps.confirmed_for(text, self.FLASH))
 
     def test_footer_mention_without_confirm_is_not_enough(self):
         text = 'Cloud · SWE-2 Flash Medium (Preview)   Max · 9% remaining\n'
-        self.assertFalse(cfs.confirmed_for(text, self.FLASH))
+        self.assertFalse(cps.confirmed_for(text, self.FLASH))
 
     def test_wrong_confirm_plus_later_footer_mention_still_fails(self):
         # The one-way door: a Fusion confirm followed by stray SWE-2 text must
         # not pass — the greedy-tail version of this regex would.
         text = (' ✓ Capability set to Fusion\n'
                 'Cloud · SWE-2 Flash Medium (Preview)\n')
-        self.assertFalse(cfs.confirmed_for(text, self.FLASH))
+        self.assertFalse(cps.confirmed_for(text, self.FLASH))
 
 
 def tui(text):
@@ -106,38 +106,38 @@ class CapabilitySetOkTest(unittest.TestCase):
 
     def test_clean_confirm_passes(self):
         t = tui(' ✓ Capability set to SWE-2 Flash Medium (Preview)\n')
-        cfs.capability_set_ok(t, self.FLASH)
+        cps.capability_set_ok(t, self.FLASH)
 
     def test_set_config_failure_after_confirm_fails(self):
         t = tui(' ✓ Capability set to SWE-2 Flash Medium (Preview)\n'
                 ' ▲ Could not change the devin_version: connection lost\n')
-        with self.assertRaises(cfs.ModelFailed):
-            cfs.capability_set_ok(t, self.FLASH)
+        with self.assertRaises(cps.ModelFailed):
+            cps.capability_set_ok(t, self.FLASH)
 
     def test_missing_confirm_fails(self):
-        with self.assertRaises(cfs.ModelFailed):
-            cfs.capability_set_ok(tui(' ❭ /model x\n'), self.FLASH)
+        with self.assertRaises(cps.ModelFailed):
+            cps.capability_set_ok(tui(' ❭ /model x\n'), self.FLASH)
 
     def test_set_config_failure_before_confirm_is_ignored(self):
         t = tui('Could not change the devin_version: old attempt\n'
                 ' ✓ Capability set to SWE-2 Flash Medium (Preview)\n')
-        cfs.capability_set_ok(t, self.FLASH)
+        cps.capability_set_ok(t, self.FLASH)
 
 
 class IdleAfterWorkingTest(unittest.TestCase):
     def test_idle_after_working_is_done(self):
-        self.assertTrue(cfs._idle_after_working(['idle', 'working', 'idle']))
+        self.assertTrue(cps._idle_after_working(['idle', 'working', 'idle']))
 
     def test_startup_idle_alone_is_not_done(self):
-        self.assertFalse(cfs._idle_after_working(['idle']))
+        self.assertFalse(cps._idle_after_working(['idle']))
 
     def test_working_without_idle_is_not_done(self):
-        self.assertFalse(cfs._idle_after_working(['idle', 'working']))
+        self.assertFalse(cps._idle_after_working(['idle', 'working']))
 
 
 class FlattenPromptTest(unittest.TestCase):
     def test_newlines_become_spaces(self):
-        self.assertEqual(cfs.flatten_prompt('line one\n\nline two\n'), 'line one line two')
+        self.assertEqual(cps.flatten_prompt('line one\n\nline two\n'), 'line one line two')
 
 
 class TerminalQueryTest(unittest.TestCase):
@@ -145,7 +145,7 @@ class TerminalQueryTest(unittest.TestCase):
         read_fd, write_fd = os.pipe()
         self.addCleanup(os.close, read_fd)
         self.addCleanup(os.close, write_fd)
-        return cfs.TuiDriver(write_fd), read_fd
+        return cps.TuiDriver(write_fd), read_fd
 
     def test_answers_known_queries(self):
         driver, read_fd = self.driver()
@@ -179,7 +179,7 @@ class TerminalQueryTest(unittest.TestCase):
 
 class ArgParsingTest(unittest.TestCase):
     def parse(self, argv):
-        return cfs.build_parser().parse_args(argv)
+        return cps.build_parser().parse_args(argv)
 
     def test_model_is_required(self):
         with self.assertRaises(SystemExit):
@@ -191,7 +191,7 @@ class ArgParsingTest(unittest.TestCase):
         args = self.parse(['run', '--prompt', 'hi', '--model', 'SWE-2 Flash'])
         self.assertEqual(args.model, 'SWE-2 Flash')
         self.assertFalse(args.dry_run)
-        self.assertEqual(args.timeout, cfs.DEFAULT_TIMEOUT)
+        self.assertEqual(args.timeout, cps.DEFAULT_TIMEOUT)
 
     def test_prompt_and_file_exclusive(self):
         with self.assertRaises(SystemExit):
@@ -207,27 +207,27 @@ class MainGuardTest(unittest.TestCase):
 
     def test_missing_model_fails_fast(self):
         with self.assertRaises(SystemExit):
-            cfs.main(['run', '--prompt', 'x'])
+            cps.main(['run', '--prompt', 'x'])
 
     def test_missing_prompt_fails_fast(self):
-        self.assertEqual(cfs.main(['run', '--model', 'SWE-2 Flash']), cfs.EXIT_USAGE)
+        self.assertEqual(cps.main(['run', '--model', 'SWE-2 Flash']), cps.EXIT_USAGE)
 
     def test_blank_prompt_fails_fast(self):
-        self.assertEqual(cfs.main(['run', '--model', 'SWE-2 Flash', '--prompt', '   ']),
-                         cfs.EXIT_USAGE)
+        self.assertEqual(cps.main(['run', '--model', 'SWE-2 Flash', '--prompt', '   ']),
+                         cps.EXIT_USAGE)
 
     def test_slash_prompt_fails_fast(self):
-        self.assertEqual(cfs.main(['run', '--model', 'SWE-2 Flash', '--prompt', '/help']),
-                         cfs.EXIT_USAGE)
+        self.assertEqual(cps.main(['run', '--model', 'SWE-2 Flash', '--prompt', '/help']),
+                         cps.EXIT_USAGE)
 
     def test_unknown_model_fails_fast(self):
-        self.assertEqual(cfs.main(['run', '--prompt', 'x', '--model', 'fusion']),
-                         cfs.EXIT_USAGE)
+        self.assertEqual(cps.main(['run', '--prompt', 'x', '--model', 'fusion']),
+                         cps.EXIT_USAGE)
 
     def test_missing_prompt_file_fails_fast(self):
-        self.assertEqual(cfs.main(['run', '--model', 'SWE-2 Flash',
+        self.assertEqual(cps.main(['run', '--model', 'SWE-2 Flash',
                                    '--prompt-file', '/nonexistent/p']),
-                         cfs.EXIT_USAGE)
+                         cps.EXIT_USAGE)
 
 
 if __name__ == '__main__':

@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
-"""Zero-quota cloud sessions by driving the interactive `devin --cloud` TUI.
+"""Paid cloud sessions on picker-only SWE-2.x models, via `devin --cloud`.
 
-The v3 API cannot create free-mode sessions and `devin --cloud -p --model`
-silently ignores --model. The only zero-cost path is the interactive REPL:
-`/model <capability>` (or the arrow-key picker) before the first message
-selects a "Free mode (powered by SWE-2)" capability, and the prompt sent
-afterwards starts the session on it. This script spawns the REPL under a
+This script does NOT create free sessions — none can be scripted. The
+server rejects every API, CLI, and pty-driven free-mode start: only a
+human picking "Free (powered by SWE-2)" in the webapp/Desktop gets
+`selected_devin_mode: free-for-teams`. A session started here reads back
+`selected_devin_mode: swe-2-*` — a paid preview tier that draws real
+plan quota regardless of what the picker UI suggests.
+
+Its real niche: SWE-2.x is the only model family the v3 API cannot
+reach. The API rejects `swe-2-1` and `swe-2-flash` outright, and
+`swe-2-medium`/`swe-2-high`/`swe-2-max` are rejected for the account;
+`devin --cloud -p --model` silently ignores --model. Driving the
+interactive REPL's `/model <capability>` (or the arrow-key picker)
+before the first message is the only programmatic path that lands a
+cloud session on an SWE-2.x model. This script spawns the REPL under a
 pty, answers the terminal queries the TUI blocks on (ESC[6n, ESC[?u,
 ESC[c), sets the capability, then sends the prompt and streams the
 ANSI-stripped transcript until the turn completes.
@@ -20,13 +29,14 @@ on the created session is the authoritative check.
 
 Safety: a wrong-model session burns real plan quota, so the script refuses
 to send the prompt unless it observed `✓ Capability set to <requested>`
-with no `Could not change` error afterwards. Free capabilities only —
-paid modes are rejected up front, and only SWE-2.x entries count as free.
+with no `Could not change` error afterwards. Only the SWE-2.x picker
+entries are accepted — every other mode is reachable through the v3 API
+via `cloud_session.py create`, so this tool stays the SWE-2.x-only path.
 
-Approval contract: free-mode sessions consume concurrent slots (Pro 2,
-Max 4) but zero quota. Even so, the agent invoking this script must have
-explicit user approval and a user-chosen --model first — the script
-enforces the flag, it cannot verify the approval.
+Approval contract: every session this script creates is paid — it draws
+real plan quota. The agent invoking it must have explicit user approval
+and a user-chosen --model first — the script enforces the flag, it
+cannot verify the approval.
 """
 from __future__ import annotations
 
@@ -45,9 +55,11 @@ from pathlib import Path
 
 # Verified against devin 3000.16.11 (2026-12). `/model` accepts a full
 # display name verbatim; anything else prints `✗ Unknown capability`.
-# Only SWE-2.x entries are free-mode: the picker's Gemini 4 Neon entry is
-# not an SWE-2.x free capability and is rejected like the paid modes.
-FREE_CAPABILITIES = (
+# These are the picker's SWE-2.x entries — paid preview tiers, selected
+# only here because the v3 API cannot reach them. The picker's other
+# entries (Fusion/Ultra/Normal/Lite, Gemini 4 Neon) are API-reachable or
+# non-SWE-2.x and are rejected up front.
+SWE2_CAPABILITIES = (
     'SWE-2.1 Low (Preview)',
     'SWE-2.1 Medium (Preview)',
     'SWE-2.1 High (Preview)',
@@ -107,7 +119,7 @@ EXIT_NO_TURN = 5
 
 
 class UsageError(Exception):
-    """Bad arguments or a model outside the free set."""
+    """Bad arguments or a model outside the accepted SWE-2.x set."""
 
 
 class ModelFailed(Exception):
@@ -159,17 +171,19 @@ def extract_states(raw: bytes) -> list[str]:
 
 
 def resolve_capability(requested: str) -> str:
-    """Map a --model value to a full capability name from the free set."""
-    if requested in FREE_CAPABILITIES:
+    """Map a --model value to a full capability name from the SWE-2.x set."""
+    if requested in SWE2_CAPABILITIES:
         return requested
     alias = MODEL_ALIASES.get(requested.strip().lower())
     if alias:
         return alias
     raise UsageError(
-        f"model {requested!r} is not a free-mode capability — only SWE-2.x "
-        f'sessions are free-mode; pass a bare name '
+        f'model {requested!r} is not selectable here — only SWE-2.x picker '
+        f'entries are accepted (paid preview tiers the v3 API cannot '
+        f'create); pass a bare name '
         f'({", ".join(sorted(MODEL_ALIASES))}) or a full name like '
-        f'{FREE_CAPABILITIES[0]!r}'
+        f'{SWE2_CAPABILITIES[0]!r}; other modes go through '
+        f'cloud_session.py create'
     )
 
 
@@ -420,13 +434,14 @@ def build_parser() -> argparse.ArgumentParser:
     prompt.add_argument('--prompt')
     prompt.add_argument('--prompt-file')
     run_p.add_argument('--model', required=True,
-                     help="free-mode capability — required, no default: the user "
-                          "must choose the model. Only SWE-2.x sessions are "
-                          "free-mode: bare name ('SWE-2 Flash', 'SWE-2.1') or a "
-                          "full name like 'SWE-2 Flash Medium (Preview)'. "
-                          'Free mode consumes concurrent slots (Pro 2 / Max 4) '
-                          'but zero quota; the invoking agent must still have '
-                          'explicit user approval — this script cannot check that')
+                     help="SWE-2.x picker capability — required, no default: "
+                          "the user must choose the model. Bare name "
+                          "('SWE-2 Flash', 'SWE-2.1') or a full name like "
+                          "'SWE-2 Flash Medium (Preview)'. Every session this "
+                          'creates is PAID — it draws real plan quota '
+                          '(free sessions are human-started only, by server '
+                          'enforcement); the invoking agent must have explicit '
+                          'user approval — this script cannot check that')
     run_p.add_argument('--timeout', type=float, default=DEFAULT_TIMEOUT,
                        help='overall cap in seconds for the turn to complete')
     run_p.add_argument('--quiet-secs', type=float, default=DEFAULT_QUIET_SECS,
@@ -475,7 +490,7 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_OK
         reason = run_turn(tui, prompt_text, args.timeout, args.quiet_secs,
                           sys.stdout, args.raw_file)
-        print(f'--- cloud_free_session: done ({reason}); verify with '
+        print(f'--- cloud_pty_session: done ({reason}); verify with '
               f'cloud_session.py list ---', file=sys.stderr)
         return EXIT_OK
     except ModelFailed as exc:

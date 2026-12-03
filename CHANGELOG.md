@@ -11,7 +11,9 @@ All notable changes to this port. Since 1.0.0, versioning follows the port rathe
 > can only be started by a human from the webapp/Desktop/Slack/Teams/
 > mobile picker; the server rejects every API, CLI, and pty start, so
 > `cloud_free_session.py` creates paid sessions, never free ones. The
-> real zero-quota pattern is human-started free workers: the user opens
+> script was later renamed `cloud_pty_session.py` — the `free` in the
+> old name was the false claim made flesh. The real zero-quota pattern
+> is human-started free workers: the user opens
 > the sessions, automation prepares briefs and drains results via the
 > new `cloud_session.py drain` subcommand — see the
 > `cloud-free-workers` playbook (the 25th), and corrections in the
