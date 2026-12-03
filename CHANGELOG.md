@@ -2,6 +2,21 @@
 
 All notable changes to this port. Since 1.0.0, versioning follows the port rather than upstream pstack; older entries retain their upstream-tracking `+devin.N` names.
 
+## [1.4.7] — the flown release
+
+The zero-quota fleet pattern completes the loop from design to doctrine:
+a free-fleet orchestration section went from a three-candidate arena
+with cross-judge (convergent consensus: playbook-as-controller, orphan
+fleet branch, derived state, dual drive lanes, human-merge gate),
+through a manual end-to-end production mission — U1 — to an iterated
+contract. Not one new script shipped; every verb already existed, so all
+the leverage landed in the text layer.
+
+### Changed
+- `cloud-free-workers`: the Free-fleet orchestration section — a driver loop over `cloud_session.py` list/status/drain/send, ops state on a use-time orphan `fleet` branch (DRIVER lease, `fleet.md` dashboard, `missions/` queue-to-done), nonce-exact harvest, derived lifecycle, mark-then-send assignment, and a cheapest-first review pipeline ending at the human merge. The `devin_session_interact` conductor lane stays marked UNPROVEN; capacity numbers stated honestly.
+- Fleet facts encoded from the U1 run, where they bite: session reuse is the normal adopt path — parked sessions re-bind via status GET + free-mode gate + roster write, and titles never change on reuse, so the roster mapping is the correlation key (also flagged at swarm's nonce-in-title step); the mission file is the ops record, not the payload — the injectable brief is the body with frontmatter stripped, or the frontmatter displaces `WORKER <nonce>:` from line 1; terminal states are named — `done`, `done-negative` (RESULT: ISSUES with no PR; a falsified premise is a completed mission, never requeued), `failed`; `messages --limit` pages from the head of the event stream (oldest N), noted at the harvest step and in `docs/harness/devin.md`.
+- Cloud platform trailer discovery: the platform auto-appends its own provenance — PR #3's commits show `Generated with [Devin]` once plus `Co-Authored-By: Devin AI`, and brief-demanded manual trailers added a second `Co-Authored-By` line — so cloud worker briefs must omit trailer instructions. Which other environments auto-append is UNPROVEN.
+
 ## [1.4.6] — the recursive release
 
 The zero-quota loop feeds itself: PR #3, the first production change
