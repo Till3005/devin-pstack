@@ -2,6 +2,25 @@
 
 All notable changes to this port. Since 1.0.0, versioning follows the port rather than upstream pstack; older entries retain their upstream-tracking `+devin.N` names.
 
+## [1.4.6] — the recursive release
+
+The zero-quota loop feeds itself: PR #3, the first production change
+written entirely by a human-started free-for-teams worker, lands in the
+product its author was built to run — including the worker's own
+responses to Devin Review and the fixes adversarial review demanded.
+Drain learns to survive the network it polls through, and the verified
+cloud capability facts move into permanent skill structure.
+
+### Added
+- `cloud_session.py discover <nonce> [--scan N]`: finds the human-started sessions a brief was launched into — scans recent sessions and reads each one's first user-source message for the nonce, so orchestration no longer memorizes session ids. Exact substring match on the decoded message text, so a nonce in a later user message does not match and dict messages compare as JSON; empty or whitespace-only nonces are rejected before any request. Nine regression tests.
+
+### Changed
+- `setup-pstack`: a capability-by-mode table (fusion / lite / free-for-teams) encodes the verified facts — `testing_agent` mode-dependence, `run_subagent` absent on every probed surface, the free surface's +9/−2 tool diff and its full skill library — cited to the verification matrix, unprobed modes left blank. Mode-independent facts beside it: `devin_session_interact` as the cloud-side session control plane, `gh` unauthenticated so `git_*` is the sole git plane, and the permission-pending mutation boundary.
+- `cloud-free-workers`: an Orchestration subsection — the verified local-driver pattern stays the default; a `devin_session_interact` cloud coordinator is documented as schema-verified but designed-not-yet-proven for unattended fleets; the permission-pending boundary moves into the brief template so unattended workers report a pending grant instead of blocking on it.
+
+### Fixed
+- `cloud_session.py drain`: a raw transport drop during the long poll killed the harvest loop — observed twice in production as `ssl.SSLError: UNEXPECTED_EOF_WHILE_READING` escaping mid-read — while the cloud session itself ran unaffected. SSL errors, timeouts, connection resets, and socket-level `URLError`s now count as transient, sleep the normal interval, and retry, capped at 10 consecutive failures with a clear `ApiError`; a successful poll resets the streak. HTTP-level `ApiError` and non-socket `URLError`s still fail fast, and the result reports `transient_failures` when nonzero. Six regression tests.
+
 ## [1.4.5] — the mapped release
 
 The cloud capability map goes from partial to near-exhaustive, and the
