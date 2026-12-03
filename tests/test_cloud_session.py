@@ -255,5 +255,136 @@ class RequestConstructionTest(unittest.TestCase):
         self.assertIn('error', json.loads(out))
 
 
+class SessionActiveTest(unittest.TestCase):
+    def test_running_and_working_are_active(self):
+        self.assertTrue(cloud_session.session_active(
+            {'status': 'running', 'status_detail': 'working'}))
+
+    def test_working_detail_overrides_an_odd_status(self):
+        self.assertTrue(cloud_session.session_active(
+            {'status': 'unknown-future', 'status_detail': 'working'}))
+
+    def test_suspended_is_settled(self):
+        self.assertFalse(cloud_session.session_active(
+            {'status': 'suspended', 'status_detail': 'inactivity'}))
+
+    def test_unlisted_status_settles_and_reports_verbatim(self):
+        self.assertFalse(cloud_session.session_active(
+            {'status': 'mystery', 'status_detail': 'mystery'}))
+
+
+class FinalAssistantMessagesTest(unittest.TestCase):
+    def items(self, *sources):
+        return [{'source': source, 'event_id': f'e{i}'} for i, source in enumerate(sources)]
+
+    def test_trailing_devin_run_is_the_result(self):
+        items = self.items('user', 'devin', 'devin')
+        self.assertEqual([i['event_id'] for i in
+                          cloud_session.final_assistant_messages(items)],
+                         ['e1', 'e2'])
+
+    def test_last_devin_block_wins_over_a_trailing_user_message(self):
+        items = self.items('user', 'devin', 'user')
+        self.assertEqual([i['event_id'] for i in
+                          cloud_session.final_assistant_messages(items)], ['e1'])
+
+    def test_interleaved_runs_keep_only_the_last(self):
+        items = self.items('user', 'devin', 'user', 'devin')
+        self.assertEqual([i['event_id'] for i in
+                          cloud_session.final_assistant_messages(items)], ['e3'])
+
+    def test_no_assistant_output_is_empty(self):
+        self.assertEqual(cloud_session.final_assistant_messages(
+            self.items('user', 'user')), [])
+
+
+class DrainTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.credentials, self.config = write_auth(self.tmp.name)
+        self.urlopen = mock.patch('urllib.request.urlopen').start()
+        self.sleep = mock.patch('time.sleep').start()
+        self.addCleanup(mock.patch.stopall)
+        self.addCleanup(self.tmp.cleanup)
+
+    def argv(self, *rest):
+        return ['--credentials', self.credentials, '--config', self.config, *rest]
+
+    def status_page(self, status, detail):
+        return fake_response({'session_id': 's9', 'status': status,
+                              'status_detail': detail})
+
+    def messages_page(self, *sources):
+        return fake_response({
+            'items': [{'event_id': f'e{i}', 'source': s, 'message': f'msg {i}'}
+                      for i, s in enumerate(sources)],
+            'has_next_page': False,
+        })
+
+    def test_drain_reads_final_assistant_block_once_settled(self):
+        self.urlopen.side_effect = [
+            self.status_page('suspended', 'inactivity'),
+            self.messages_page('user', 'devin'),
+        ]
+        code, out = run(self.argv('drain', 's9'))
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertFalse(result['timed_out'])
+        self.assertEqual(result['polls'], 1)
+        self.assertEqual(result['status'], 'suspended')
+        self.assertEqual([m['message'] for m in result['final_messages']], ['msg 1'])
+        self.sleep.assert_not_called()
+
+    def test_drain_polls_until_the_session_settles(self):
+        self.urlopen.side_effect = [
+            self.status_page('running', 'working'),
+            self.status_page('running', 'working'),
+            self.status_page('suspended', 'inactivity'),
+            self.messages_page('user', 'devin'),
+        ]
+        code, out = run(self.argv('drain', 's9', '--interval', '5'))
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertEqual(result['polls'], 3)
+        self.assertEqual(self.sleep.call_count, 2)
+        self.sleep.assert_called_with(5)
+
+    def test_drain_times_out_and_still_reads_the_transcript(self):
+        self.urlopen.side_effect = [
+            self.status_page('running', 'working'),
+            self.messages_page('user', 'devin'),
+        ]
+        code, out = run(self.argv('drain', 's9', '--timeout', '0'))
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertTrue(result['timed_out'])
+        self.assertEqual(result['status'], 'running')
+        self.assertEqual(result['polls'], 1)
+        self.assertEqual([m['message'] for m in result['final_messages']], ['msg 1'])
+
+    def test_drain_timeout_zero_reads_immediately(self):
+        self.urlopen.side_effect = [
+            self.status_page('suspended', 'inactivity'),
+            self.messages_page('user'),
+        ]
+        code, out = run(self.argv('drain', 's9', '--timeout', '0'))
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertFalse(result['timed_out'])
+        self.assertEqual(result['final_messages'], [])
+
+    def test_drain_pages_the_transcript_to_its_tail(self):
+        self.urlopen.side_effect = [
+            self.status_page('suspended', 'inactivity'),
+            fake_response({'items': [{'event_id': 'e0', 'source': 'user', 'message': 'old'}],
+                           'has_next_page': True, 'end_cursor': 'c1'}),
+            self.messages_page('user', 'devin'),
+        ]
+        code, out = run(self.argv('drain', 's9'))
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertEqual([m['message'] for m in result['final_messages']], ['msg 1'])
+
+
 if __name__ == '__main__':
     unittest.main()

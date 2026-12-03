@@ -45,12 +45,12 @@ Use `run_subagent` when the current session is local. This is the only local lan
 
 #### cloud-free workers
 
-An opt-in worker substrate under `local-full`, not a lane and never an automatic fallback: the caller chooses it explicitly when `low-cost` and `parallel-fanout` are both declared and local rate limits bind. It spawns free-mode SWE-2.x cloud sessions through `scripts/cloud_free_session.py` — zero plan quota, concurrency-capped at Pro 2 / Max 4. Zero quota does not skip approval: ask the user with the structured question tool, naming the free model (`SWE-2.1` / `SWE-2 Flash`) and the slot count, and proceed only on explicit approval or a pre-approved `pstack-models.md` envelope with caps.
+An opt-in worker substrate under `local-full`, not a lane and never an automatic fallback: the caller chooses it explicitly when `low-cost` and `parallel-fanout` are both declared, zero quota matters, and the user is present. Free-mode sessions cannot be started by any script — the server rejects API, CLI, and pty starts, and every session those paths produce is a paid one regardless of what the picker shows. The pattern therefore splits at the start: the human opens N free sessions in the webapp or Desktop picker (Free powered by SWE-2), automation prepares the briefs and drains the results. The Cloud free workers playbook at `../poteto-mode/playbooks/cloud-free-workers.md` owns the operational contract; the swarm framing here still applies — done predicate, slice or race shape, standalone briefs.
 
-- Spawn one background process per worker: `scripts/cloud_free_session.py run --prompt-file brief-i.txt > out/worker-i.transcript 2> out/worker-i.err &`, with N ≤ the plan's free concurrency cap.
-- `cloud_free_session.py` never emits the session id (a known gap — TODO: the script should print it). Drain by `wait`ing each pid, parsing the worker's final `RESULT:` block from its transcript file, and matching the session in `scripts/cloud_session.py list` by `created_at` for the authoritative `status`/`messages` check. `devin_mode: null` on read-back is the proof no paid mode was billed.
-- Exit 4/5 (model failed to set / no turn) means the worker never ran — respawn once. Exit 3 (timeout) may still finish server-side; verify with `status` before recording a gap.
-- Briefs carry the same standalone contract as local workers plus a `RESULT: PASS|ISSUES|BLOCKED` block the worker must end with. Keep cloud-free workers on public-repo work whose output is text or a PR — nothing local reaches the cloud VM, and there is no `notify_on_response` or `run_workflow` resume.
+- The parent writes N briefs (N ≤ the plan's free concurrency cap, Pro 2 / Max 4), each opening with `WORKER <nonce>:` on the first line and closing with a `RESULT: PASS|ISSUES|BLOCKED` report-back contract.
+- The user starts one free session per brief and pastes one brief each. Never automate the start click — it is the only compliant path, and a scripted start burns paid quota instead.
+- Match workers to sessions by nonce in `scripts/cloud_session.py list` titles, then drain with `scripts/cloud_session.py drain <session_id>`: it polls until the session settles and prints the final assistant message(s). A mid-task idle suspension reports `timed_out` or a missing `RESULT:` — have the user nudge that session or record a gap.
+- Keep cloud-free workers on public-repo work whose output is text or a PR — nothing local reaches the cloud VM, and secrets never go in briefs.
 
 ### blocked
 

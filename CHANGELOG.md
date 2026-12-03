@@ -4,6 +4,19 @@ All notable changes to this port. Since 1.0.0, versioning follows the port rathe
 
 ## [1.4.3] — the free release
 
+> **Correction (2026-12-03, same day):** the premise below is dead.
+> `devin_mode: null` is not proof of a free session — paid SWE-2.x
+> preview sessions read back that way too, distinguished by
+> `selected_devin_mode: swe-2-*` versus `free-for-teams`. Free sessions
+> can only be started by a human from the webapp/Desktop/Slack/Teams/
+> mobile picker; the server rejects every API, CLI, and pty start, so
+> `cloud_free_session.py` creates paid sessions, never free ones. The
+> real zero-quota pattern is human-started free workers: the user opens
+> the sessions, automation prepares briefs and drains results via the
+> new `cloud_session.py drain` subcommand — see the
+> `cloud-free-workers` playbook (the 25th), and corrections in the
+> execution router, swarm, and `docs/harness/devin.md`.
+
 The zero-quota cloud lane is real: `cloud_free_session.py` opens
 free-mode cloud sessions by driving the interactive picker's `/model`
 selection under a pty — the only path that creates them, since the v3

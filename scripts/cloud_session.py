@@ -12,6 +12,7 @@ import argparse
 import json
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -34,6 +35,13 @@ SESSION_FIELDS = (
     'status_detail', 'acus_consumed', 'created_at', 'updated_at',
     'parent_session_id', 'child_session_ids', 'pull_requests',
 )
+# Observed v3 status enum is coarse (2026-12): `running` while the agent can
+# still write — with `status_detail` refining it ('working') — and `suspended`
+# once it idles or exits, with 'inactivity' as the detail. Drain polls while
+# the session is provably active; any other status drains immediately and is
+# reported verbatim, so a terminal value this build predates never hangs it.
+ACTIVE_STATUSES = frozenset({'running', 'pending', 'queued', 'provisioning', 'resuming'})
+ACTIVE_STATUS_DETAILS = frozenset({'working'})
 
 
 class ConfigError(Exception):
@@ -192,6 +200,60 @@ def list_sessions(auth: dict[str, str], args: argparse.Namespace) -> dict:
     }
 
 
+def session_active(summary: dict) -> bool:
+    """True while the session can still write to its transcript."""
+    if str(summary.get('status_detail')) in ACTIVE_STATUS_DETAILS:
+        return True
+    return str(summary.get('status')) in ACTIVE_STATUSES
+
+
+def final_assistant_messages(items: list) -> list:
+    """The session's last assistant output: the contiguous run of
+    devin-sourced events containing the final one. The result contract for
+    a worker is that run; empty when nothing assistant-side exists."""
+    last = next((i for i in range(len(items) - 1, -1, -1)
+                 if items[i].get('source') == 'devin'), -1)
+    if last == -1:
+        return []
+    first = last
+    while first > 0 and items[first - 1].get('source') == 'devin':
+        first -= 1
+    return items[first:last + 1]
+
+
+def drain(auth: dict[str, str], args: argparse.Namespace) -> dict:
+    """Poll a session until it settles or --timeout, then read back the
+    final assistant message(s). This is the missing lever for sessions the
+    API did not create — the read endpoints work on sessions of any origin,
+    including human-started free-mode workers."""
+    resource = f"/v3/organizations/{auth['org_id']}/sessions/{args.session_id}"
+    deadline = time.monotonic() + args.timeout
+    polls = 0
+    timed_out = True
+    summary: dict = {}
+    while True:
+        summary = session_summary(api_request(auth, 'GET', resource))
+        polls += 1
+        if not session_active(summary):
+            timed_out = False
+            break
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        time.sleep(min(args.interval, remaining))
+    items, more, _ = paged_items(auth, resource + '/messages', args.max_messages)
+    return {
+        'session_id': args.session_id,
+        'status': summary.get('status'),
+        'status_detail': summary.get('status_detail'),
+        'timed_out': timed_out,
+        'polls': polls,
+        'transcript_truncated': more,
+        'final_messages': [message_summary(item, args.max_chars)
+                           for item in final_assistant_messages(items)],
+    }
+
+
 def emit(data: dict) -> None:
     print(json.dumps(data, indent=2, sort_keys=True))
 
@@ -229,6 +291,22 @@ def build_parser() -> argparse.ArgumentParser:
 
     list_p = sub.add_parser('list')
     list_p.add_argument('--limit', type=int, default=10)
+
+    drain_p = sub.add_parser(
+        'drain',
+        help='poll a session until it settles or --timeout, then print its '
+             'final assistant message(s) — the result contract for workers '
+             'the API did not create (e.g. human-started free sessions)')
+    drain_p.add_argument('session_id')
+    drain_p.add_argument('--timeout', type=float, default=600,
+                         help='seconds to wait for the session to settle; '
+                              '0 polls once and reads whatever exists')
+    drain_p.add_argument('--interval', type=float, default=10,
+                         help='seconds between status polls')
+    drain_p.add_argument('--max-messages', type=int, default=1000,
+                         help='transcript page cap while walking to the tail')
+    drain_p.add_argument('--max-chars', type=int, default=4000,
+                         help='per-message character cap in the result')
     return parser
 
 
@@ -242,7 +320,8 @@ def main(argv: list[str] | None = None) -> int:
                        f"user has explicitly approved mode '{args.mode}', then "
                        f"re-run with --confirm-paid."})
         return 2
-    handlers = {'create': create, 'status': status, 'messages': messages, 'list': list_sessions}
+    handlers = {'create': create, 'status': status, 'messages': messages,
+                'list': list_sessions, 'drain': drain}
     try:
         auth = resolve_auth(Path(args.credentials), Path(args.config))
         emit(handlers[args.command](auth, args))
