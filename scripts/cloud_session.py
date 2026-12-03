@@ -197,7 +197,12 @@ def paged_items(auth: dict[str, str], resource: str, limit: int,
         # A stuck cursor would page forever; bail out and report what we have.
         if not more or not after or after == previous:
             break
-    if len(items) > limit:
+    if tail and limit <= 0:
+        # items[-0:] is the whole list, not the empty page a zero limit means.
+        if items:
+            more = True
+        items = []
+    elif len(items) > limit:
         # `more` keeps one meaning in both modes: messages exist beyond the
         # printed page — newer ones in head mode, older ones in tail mode.
         items = items[-limit:] if tail else items[:limit]
