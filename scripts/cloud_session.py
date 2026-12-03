@@ -319,6 +319,74 @@ def final_assistant_messages(items: list) -> list:
     return items[first:last + 1]
 
 
+class TranscriptCheckpoint:
+    """Incrementally refreshed transcript cache. The v3 API pages only
+    oldest-first, so the first catch-up can cost history; after that each
+    refresh pays only for pages after the checkpoint cursor."""
+
+    def __init__(self, max_items: int):
+        self.max_items = max_items
+        self.items: list = []
+        self.seen_keys = set()
+        self.scanned_count = 0
+        self.after: str | None = None
+        self.has_devin = False
+        self.incomplete = False
+        self.assistant_tail: list = []
+        self.previous_source = None
+
+    def key(self, item: dict) -> str:
+        event_id = item.get('event_id')
+        if event_id is not None:
+            return 'event:' + str(event_id)
+        return 'json:' + json.dumps(item, sort_keys=True)
+
+    def refresh(self, auth: dict[str, str], resource: str) -> None:
+        if self.max_items <= 0:
+            return
+        after = self.after
+        while True:
+            query = '?first=200'
+            if after is not None:
+                query += '&after=' + urllib.parse.quote(after, safe='')
+            data = api_request(auth, 'GET', resource + query)
+            for item in page_items(data, resource):
+                key = self.key(item)
+                if key in self.seen_keys:
+                    continue
+                self.seen_keys.add(key)
+                self.scanned_count += 1
+                self.items.append(item)
+                source = item.get('source')
+                if source == 'devin':
+                    self.has_devin = True
+                    if self.previous_source == 'devin':
+                        self.assistant_tail.append(item)
+                    else:
+                        self.assistant_tail = [item]
+                    if len(self.assistant_tail) > self.max_items:
+                        self.assistant_tail = self.assistant_tail[-self.max_items:]
+                self.previous_source = source
+            if self.max_items <= 0:
+                self.items = []
+            elif len(self.items) > self.max_items:
+                self.items = self.items[-self.max_items:]
+            previous = after
+            more = bool(data.get('has_next_page')) if isinstance(data, dict) else False
+            end_cursor = data.get('end_cursor') if isinstance(data, dict) else None
+            if end_cursor:
+                after = end_cursor
+                self.after = end_cursor
+            if not more or not end_cursor or end_cursor == previous:
+                self.incomplete = self.incomplete or more
+                break
+
+    def truncated(self) -> bool:
+        if self.max_items <= 0:
+            return False
+        return self.incomplete or self.scanned_count > len(self.items)
+
+
 # Drain polls for the whole --timeout window, so a transport drop that
 # would kill a one-shot caller must not kill it — the harvest loop died
 # twice in production to `ssl.SSLError: UNEXPECTED_EOF_WHILE_READING`
@@ -358,13 +426,14 @@ def drain(auth: dict[str, str], args: argparse.Namespace) -> dict:
     consecutive_transient = 0
     timed_out = True
     summary: dict = {}
+    transcript = TranscriptCheckpoint(args.max_messages)
     while True:
         try:
             summary = session_summary(api_request(auth, 'GET', resource))
-            probe = None
+            probe = False
             if session_waiting_for_user(summary):
-                probe, _, _ = paged_items(auth, resource + '/messages',
-                                          args.max_messages)
+                transcript.refresh(auth, resource + '/messages')
+                probe = transcript.has_devin
         except TRANSIENT_POLL_ERRORS as exc:
             if not transient_network_error(exc):
                 raise
@@ -378,12 +447,12 @@ def drain(auth: dict[str, str], args: argparse.Namespace) -> dict:
         else:
             consecutive_transient = 0
             polls += 1
-            if probe is not None:
+            if session_waiting_for_user(summary):
                 # A parked worker writes nothing more until the user
                 # replies, so once it has spoken the transcript is final.
                 # Before the first devin message it may just be starting —
                 # keep polling and let the timeout stay the fallback.
-                if any(item.get('source') == 'devin' for item in probe):
+                if probe:
                     timed_out = False
                     break
             elif not session_active(summary):
@@ -393,16 +462,16 @@ def drain(auth: dict[str, str], args: argparse.Namespace) -> dict:
         if remaining <= 0:
             break
         time.sleep(min(args.interval, remaining))
-    items, more, _ = paged_items(auth, resource + '/messages', args.max_messages)
+    transcript.refresh(auth, resource + '/messages')
     result = {
         'session_id': args.session_id,
         'status': summary.get('status'),
         'status_detail': summary.get('status_detail'),
         'timed_out': timed_out,
         'polls': polls,
-        'transcript_truncated': more,
+        'transcript_truncated': transcript.truncated(),
         'final_messages': [message_summary(item, args.max_chars)
-                           for item in final_assistant_messages(items)],
+                           for item in transcript.assistant_tail],
     }
     if transient_failures:
         result['transient_failures'] = transient_failures
