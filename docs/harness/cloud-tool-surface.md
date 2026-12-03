@@ -30,6 +30,13 @@ schemas and verdicts are in the round-5 section at the end. A new
 boundary surfaced: shared-file subscribe/delete return a
 permission-pending response instead of executing.*
 
+*Round 6–7 (same day, same session) made `devin_session_interact`
+behavioral — self-get, cursor-paginated `get_messages`, `message` send,
+cross-session wake with a ~15s reply, and the harvest caveat that
+replies to interact messages route to the sender live and never reach
+the target's transcript. Mutating-action schemas captured, never
+invoked. See the round 6–7 section at the end.*
+
 Seven tools are directly callable in the round-1 fusion session:
 `__tool_search__`, `message_user`, `read_page_content`, `run_workflow`,
 `scripted_tools`, `stop`, `testing_agent`. The 121 below load through
@@ -317,3 +324,31 @@ surface. What ran behaviorally, verbatim where quoted:
   `save_browser_profile` persists browser state;
   `code_scan_setup_form` renders human UI; `devin_blueprint_test`
   provisions an authoring VM.
+
+## Round 6–7 — `devin_session_interact` behavioral (free session `08043ad6`)
+
+All zero-quota, all inside `free-for-teams` with no mode or billing
+restriction text on any call:
+
+- `get` on self returns full fields including the `pull_requests`
+  list; `get_messages` paginates by cursor; `message` send verified
+  end to end.
+- Cross-session wake is real and fast: `message` to a parked sibling
+  woke it, the sibling executed, and its reply arrived in ~15 seconds.
+- **Harvest caveat** — the lane's critical operating rule: the reply
+  routed to the sender session as a live event and is NOT recorded in
+  the sibling's own transcript, confirmed absent through two
+  independent read paths (REST `messages` and interact
+  `get_messages`). `waiting_for_user` cannot distinguish
+  answered-correctly from parked. Durable harvest therefore requires
+  the worker to post its report as a normal message in its own
+  transcript, and verdicts need content verification, never status.
+- Negative control: a bogus session id returns a clean
+  `HTTP 403 Forbidden` surfaced as an MCP tool error.
+- Mutating-action schemas captured, NEVER invoked (invoke-risk
+  discipline held): `terminate(archive_on_terminate?)`, `sleep`,
+  `archive`/`unarchive(mark_done?)`, `rename(title)`, `set_tags`
+  (full replacement), `forward_to_slack(request_id, channel?,
+  thread_ts?)`, `message(message|forward_user_message_ids,
+  attachment_urls?, notify_on_response?)` — of these only `message`
+  was exercised, for plain sends.
