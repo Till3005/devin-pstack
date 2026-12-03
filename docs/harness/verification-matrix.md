@@ -13,6 +13,12 @@ enumerated catalog is in [cloud-tool-surface.md](./cloud-tool-surface.md).*
 executed the real tool end to end — including a real workflow run that
 spawned a real lite child session.*
 
+*2026-12-03 round 3: a human-started `free-for-teams` session
+(`08043ad68f6c482f811a7b94f225571b`, zero quota) re-enumerated the
+whole surface — 135 tools — and re-ran the read-only probes. Rows
+marked `08043ad6` verified inside free mode; the free-vs-fusion
+catalog diff is in [cloud-tool-surface.md](./cloud-tool-surface.md).*
+
 ## Surfaces — all PASS
 
 | Surface | Test | Result |
@@ -48,6 +54,16 @@ spawned a real lite child session.*
 | cloud tasks → task CRUD | `task_create` R2-TASK-5571 → `task_list` read-back → update in_progress → completed; real ID round-trip | free (in-session) | PASS (session a487374b, 2026-12-03) |
 | cloud media → `generate_image` | real 799 KB PNG at `/tmp/r2-red-square.png` by `gpt-image-2.6-flare`, saved locally and returned inline | free (in-session) | PASS (session a487374b, 2026-12-03) |
 | cloud artifacts → `html_artifact_create` + `html_artifact_compile` | create wrote JSX starter + `/tmp/kit.d.ts`; compile produced self-contained 3980-byte `/tmp/r2-artifact.html` | free (in-session) | PASS (session a487374b, 2026-12-03) |
+| free-mode surface → 135 tools | `scripted_tools list_tools()` printed `COUNT 125` but omits direct/harness tools; exact `__tool_search__` probes confirmed 10 more (`__tool_search__`, `scripted_tools`, `message_user`, `stop`, `read_page_content`, `testing_agent`, `list_secrets`, `request_secret`, `report_blocker`, `run_workflow`) | free (in-session) | PASS (session 08043ad6, 2026-12-03) |
+| `testing_agent` by mode | free: `testing_agent` + `read_subagent` present, `run_subagent` absent, schema captured — no invocation (may spawn billable subagent) | free (in-session) | PASS (session 08043ad6, 2026-12-03) |
+| cloud memory → `memory_sync` in free mode | sentinel `U3-MEM-4429` persisted at `/Users/devin/memory/dirtboi_c3bb36/MEMORY.md` line 30, both syncs acknowledged, then removed and re-synced | free (in-session) | PASS (session 08043ad6, 2026-12-03) |
+| cloud tasks → edge cases | nonexistent-ID `task_get` error, empty `task_list` shape, create/get/complete/delete lifecycle all observed | free (in-session) | PASS (session 08043ad6, 2026-12-03) |
+| cloud playbooks → `devin_playbook_manage` | actions enumerated; `list` returned `No playbooks found.` | free (in-session) | PASS (session 08043ad6, 2026-12-03) |
+| cloud wiki → read surface | `devin_list_wiki_repos` returned 7 indexed repos incl. `Till3005/built-with-devin`; `devin_read_wiki_structure` and a trivial `devin_ask_wiki_question` returned real data | free (in-session) | PASS (session 08043ad6, 2026-12-03) |
+| cloud campaign/oncall | `devin_campaign_manage` absent from the free surface; `devin_oncall_manage` read returned HTTP 403 — Oncall not enabled on this org | free (in-session) | PASS — absences are the finding (session 08043ad6, 2026-12-03) |
+| cloud env/identity reads | `devin_environment_current`/`devin_environment_list`, `devin_user_lookup`, `devin_list_integrations` returned real responses; no mode/plan string exposed | free (in-session) | PASS (session 08043ad6, 2026-12-03) |
+| cloud skills → `skill_list` | 74 plugin skills returned; `swarm`/`poteto-mode`/`poteto-help` present namespaced as `devin-pstack:*`; `devin-artifact` surfaced only via `search_skills_and_knowledge` | free (in-session) | PASS (session 08043ad6, 2026-12-03) |
+| cloud generation/session catalog | `devin_generate_wiki`, `devin_docs`, `generate_image`, `html_artifact_*`, `shared_file_sync`, `devin_session_create`, `run_workflow`, `devin_reminder_manage`, `devin_automation_manage`, `devin_session_search`/`insights`, `slack`, `mcp_*` all present by enumeration (none executed) | free (in-session) | PASS (session 08043ad6, 2026-12-03) |
 
 ## Environment prerequisites discovered (machine-specific, documented)
 
@@ -59,7 +75,7 @@ spawned a real lite child session.*
 
 - Multi-model arena quality across swe variants: not cost-tested (would need paid lightning tiers for the interesting axis).
 - Cloud behavioral depth: the 2026-12-03 sessions closed the documentation-match gap for nested child fan-out, reminder wake, automation CRUD, read-only git tools, workflow execution, memory sync, session search/insights, task CRUD, image generation, and HTML artifacts. Still open: mutating git tools (`git_take_over_pr`, `git_comment_on_pr`, `git_stack`), existence-verified only. Round 2 pinned the blocker precisely: `propose_new_repo` only sends the user a click-card — autonomous repo creation is impossible (the tool description forbids CLI or provider-API creation: "This is the only way to create one"). Cheapest close is the user creating one disposable repo once, then a create-PR → comment → view round-trip on it. Also open: Slack delivery — the `slack` tool exists but no test session was connected; cheapest close is an org Slack sandbox.
-- `testing_agent`: PARTIAL. The directly-callable tool exists with a schema, but it delegates to `run_subagent`, which is absent from lite-mode cloud sessions (tool search: "No tool or namespace named: run_subagent"). The only existence evidence for the subagent lane in-session is `read_subagent`'s description ("For the testing agent, blocking calls allow timeouts up to 2700 seconds"). This is a mode-dependent capability — record the session mode alongside any subagent verdict.
+- `testing_agent`: PARTIAL and mode-dependent. It is directly callable in fusion (round 1) and free-for-teams (round 3, schema captured) but absent from the lite surface (round 2). It delegates to `run_subagent`, which is absent from every cloud surface enumerated — lite and free by direct probe (tool search: "No tool or namespace named: run_subagent"), fusion by catalog — so no cloud mode seen can spawn in-session subagents. The only existence evidence for the subagent lane in-session is `read_subagent`'s description ("For the testing agent, blocking calls allow timeouts up to 2700 seconds"). Record the session mode alongside any subagent verdict.
 - Cloud `devin_mode` set is two-layer: a 422 rejection enumerates the schema enum (9 values: `normal`, `fast`, `fusion`, `lite`, `ultra`, `fast-ultra`, `swe-2-medium`, `swe-2-high`, `swe-2-max`), but account availability is narrower — `swe-2-medium` was rejected "not available for this user" with only the six non-swe-2 modes listed on the verified account. The tool's own doc enum (`swe-2-flash-*`, `swe21-*`) matches neither server list; server error text is the only authority. Mode cost ordering remains unfalsified — acceptance is verified, ordering is not.
 - Cost framing correction (2026-12-03): the lite child's `acus_consumed: 0.0` was originally reported here as evidence the session was free. It is not — `acus_consumed` is the enterprise meter and self-serve plans do not meter in ACU at all, so 0.0 proves nothing. Lite draws real plan quota. The verified free path is human-started only: the webapp/Desktop picker's "Free (powered by SWE-2)" entry (Pro 2 / Max 4 concurrent, read-back `selected_devin_mode: free-for-teams`). The v3 API cannot select it (`swe-2-1`, `swe-2-flash`, `free` all 422), and the CLI `/model` picker's SWE-2.x entries are paid preview tiers (`selected_devin_mode: swe-2-*`), so every scripted session consumes quota regardless of mode. The verification verdict above stands; only the cost reading was wrong.
 - benny automations: Slack-integrated surface, untested here for lack of an org Slack setup. The pack itself documents both lanes (launchd-triggered locally), so treat it as unverified rather than cloud-only.

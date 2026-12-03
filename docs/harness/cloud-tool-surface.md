@@ -12,9 +12,37 @@ mode) depth-probed the verified tools and recorded exact parameter
 shapes — see the annotated sections below and
 [verification-matrix.md](./verification-matrix.md) for verdicts.*
 
-Seven tools are directly callable in the session: `__tool_search__`,
-`message_user`, `read_page_content`, `run_workflow`, `scripted_tools`,
-`stop`, `testing_agent`. The 121 below load through `scripted_tools`.
+*Round 3 (same day, session `08043ad68f6c482f811a7b94f225571b`,
+human-started `free-for-teams` mode, zero quota) re-enumerated the
+whole surface — 135 tools — and re-ran the read-only probes. See the
+free-mode diff below.*
+
+Seven tools are directly callable in the round-1 fusion session:
+`__tool_search__`, `message_user`, `read_page_content`, `run_workflow`,
+`scripted_tools`, `stop`, `testing_agent`. The 121 below load through
+`scripted_tools`.
+
+## Free-mode surface diff (round 3, 135 tools)
+
+The free session's `scripted_tools list_tools()` printed `COUNT 125`,
+and exact `__tool_search__` probes confirmed 10 more directly callable
+tools the catalog omits: `__tool_search__`, `scripted_tools`,
+`message_user`, `stop`, `read_page_content`, `testing_agent`,
+`list_secrets`, `request_secret`, `report_blocker`, `run_workflow`.
+`list_tools()` reports the catalog count only — direct/harness tools
+never appear in it, so a true total needs both probes.
+
+Against the fusion surface above (121 cataloged + 7 direct = 128):
+
+- **+9 in free**: `read`, `write`, `edit`, `MultiEdit`, `grep`,
+  `find_file_by_name` (a real file-editing surface — free workers can
+  read and edit files directly) plus the direct tools `list_secrets`,
+  `request_secret`, `report_blocker`.
+- **−2 not in free**: `view_image`, `devin_campaign_manage`.
+- `testing_agent` is mode-dependent: present in fusion and free,
+  absent in lite. `run_subagent` is absent from every cloud surface
+  enumerated (fusion, lite, free) — no cloud mode seen spawns
+  in-session subagents.
 
 ## Git (35)
 
