@@ -168,16 +168,20 @@ def page_items(data: Any, resource: str) -> list:
     raise ApiError(f'unexpected response shape for {resource}: keys={keys}')
 
 
-def paged_items(auth: dict[str, str], resource: str, limit: int) -> tuple[list, bool, Any]:
+def paged_items(auth: dict[str, str], resource: str, limit: int,
+                tail: bool = False) -> tuple[list, bool, Any]:
     # The v3 pagination contract is `first` (page size, max 200) + `after`
     # (end_cursor of the previous page). `limit` is not a real parameter and
-    # the server silently ignores it, so it must never be sent.
+    # the server silently ignores it, so it must never be sent. Pages come
+    # oldest-first, so the newest messages only exist on the final page:
+    # tail mode walks the cursor to the end and keeps the last `limit`
+    # items, while the default head mode stops as soon as `limit` is filled.
     items: list = []
     after: str | None = None
     more = False
     total = None
-    while len(items) < limit:
-        query = f'?first={min(limit - len(items), 200)}'
+    while tail or len(items) < limit:
+        query = f'?first={min(limit - len(items), 200) if not tail else 200}'
         if after is not None:
             query += '&after=' + urllib.parse.quote(after, safe='')
         data = api_request(auth, 'GET', resource + query)
@@ -193,15 +197,22 @@ def paged_items(auth: dict[str, str], resource: str, limit: int) -> tuple[list, 
         # A stuck cursor would page forever; bail out and report what we have.
         if not more or not after or after == previous:
             break
-    if len(items) > limit:
-        items = items[:limit]
+    if tail and limit <= 0:
+        # items[-0:] is the whole list, not the empty page a zero limit means.
+        if items:
+            more = True
+        items = []
+    elif len(items) > limit:
+        # `more` keeps one meaning in both modes: messages exist beyond the
+        # printed page — newer ones in head mode, older ones in tail mode.
+        items = items[-limit:] if tail else items[:limit]
         more = True
     return items, more, total
 
 
 def messages(auth: dict[str, str], args: argparse.Namespace) -> dict:
     resource = f"/v3/organizations/{auth['org_id']}/sessions/{args.session_id}/messages"
-    items, more, _ = paged_items(auth, resource, args.limit)
+    items, more, _ = paged_items(auth, resource, args.limit, tail=args.tail)
     return {
         'session_id': args.session_id,
         'has_next_page': more,
@@ -433,6 +444,11 @@ def build_parser() -> argparse.ArgumentParser:
     messages_p.add_argument('session_id')
     messages_p.add_argument('--limit', type=int, default=20)
     messages_p.add_argument('--max-chars', type=int, default=300)
+    messages_p.add_argument('--tail', action='store_true',
+                            help='print the NEWEST messages instead of the '
+                                 'oldest-first head page; walks the cursor to '
+                                 'the end of the transcript and keeps the '
+                                 'final --limit items')
 
     list_p = sub.add_parser('list')
     list_p.add_argument('--limit', type=int, default=10)

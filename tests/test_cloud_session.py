@@ -220,6 +220,73 @@ class RequestConstructionTest(unittest.TestCase):
         self.assertIn('first=2', self.request().full_url)
         self.assertTrue(json.loads(out)['has_next_page'])
 
+    def tail_pages(self):
+        # Oldest-first transcript of five events across three pages.
+        return [
+            {'items': [{'event_id': 'e1', 'message': 'one'},
+                       {'event_id': 'e2', 'message': 'two'}],
+             'has_next_page': True, 'end_cursor': 'c1'},
+            {'items': [{'event_id': 'e3', 'message': 'three'},
+                       {'event_id': 'e4', 'message': 'four'}],
+             'has_next_page': True, 'end_cursor': 'c2'},
+            {'items': [{'event_id': 'e5', 'message': 'five'}],
+             'has_next_page': False, 'end_cursor': None},
+        ]
+
+    def test_messages_tail_returns_newest_messages(self):
+        self.urlopen.side_effect = [fake_response(p) for p in self.tail_pages()]
+        code, out = run(self.argv('messages', 's9', '--limit', '2', '--tail'))
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertEqual([m['event_id'] for m in result['messages']], ['e4', 'e5'])
+        # Older messages exist beyond the printed tail page.
+        self.assertTrue(result['has_next_page'])
+        # The tail walk must reach the final page, not stop at the head.
+        self.assertEqual(self.urlopen.call_count, 3)
+
+    def test_messages_tail_walks_every_page_before_cutting(self):
+        self.urlopen.side_effect = [fake_response(p) for p in self.tail_pages()]
+        code, out = run(self.argv('messages', 's9', '--limit', '4', '--tail'))
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertEqual([m['event_id'] for m in result['messages']],
+                         ['e2', 'e3', 'e4', 'e5'])
+        self.assertTrue(result['has_next_page'])
+
+    def test_messages_tail_fewer_items_than_limit(self):
+        self.urlopen.return_value = fake_response({
+            'items': [{'event_id': 'e1', 'message': 'one'}],
+            'has_next_page': False, 'end_cursor': None,
+        })
+        code, out = run(self.argv('messages', 's9', '--limit', '5', '--tail'))
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertEqual([m['event_id'] for m in result['messages']], ['e1'])
+        self.assertFalse(result['has_next_page'])
+
+    def test_messages_default_stays_head_page(self):
+        # Same transcript, no --tail: the printed page is the oldest-first
+        # head of the transcript and paging stops once the limit is filled.
+        self.urlopen.side_effect = [fake_response(p) for p in self.tail_pages()]
+        code, out = run(self.argv('messages', 's9', '--limit', '2'))
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertEqual([m['event_id'] for m in result['messages']], ['e1', 'e2'])
+        self.assertTrue(result['has_next_page'])
+        self.assertEqual(self.urlopen.call_count, 1)
+
+    def test_messages_tail_zero_limit_prints_nothing(self):
+        self.urlopen.side_effect = [fake_response(p) for p in self.tail_pages()]
+        code, out = run(self.argv('messages', 's9', '--limit', '0', '--tail'))
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertEqual(result['messages'], [])
+        self.assertTrue(result['has_next_page'])
+
+    def test_messages_tail_defaults_to_false(self):
+        args = cloud_session.build_parser().parse_args(['messages', 's9'])
+        self.assertFalse(args.tail)
+
     def test_messages_errors_on_unexpected_envelope(self):
         self.urlopen.return_value = fake_response({'session': {'nested': True}})
         code, out = run(self.argv('messages', 's9'))
