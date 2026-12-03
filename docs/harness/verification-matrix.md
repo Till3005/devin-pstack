@@ -46,6 +46,15 @@ signature, `send` course-correction latency on parked sibling
 `264cfbac`, and 15-mission/11.7h reuse on `08043ad6`. Rows marked
 round 8.*
 
+*2026-12-04 round 9: parallel verification (U9, zero quota) — the
+two rostered free-for-teams workers
+`08043ad68f6c482f811a7b94f225571b` and
+`264cfbacbf0c44b6952267e339eae584` ran 2 concurrent production
+missions, the first multi-mission concurrency measurement; both
+completed in 13.5 minutes wall-clock total versus ~30 minutes expected
+serially (single-run measurement; serial expectation inferred from the
+~15-minute single-mission baseline). Rows marked round 9.*
+
 ## Surfaces — all PASS
 
 | Surface | Test | Result |
@@ -108,6 +117,8 @@ round 8.*
 | free mission → wandering signature | contract-free brief ("improve it somehow, take your time") never settled in 12min: `status_detail: working` on every poll with zero new transcript messages, while `pull_requests` went 2→3 — the worker autonomously opened an unplanned PR; from outside, only the PR delta and the wall clock distinguish wandering from slow | free (in-session) | PASS — the hazard is the finding (session 08043ad6, round 8, 2026-12-04) |
 | parked/running worker → `send` course-correction | `cloud_session.py send` into parked `264cfbac` acked in ~3s; the transcript reply (`T3-RECOVERED`) posted ~45s after delivery — a running or wandering worker can be redirected mid-flight, latency measured from delivery not POST | free (in-session) | PASS (session 264cfbac, round 8, 2026-12-04) |
 | free-session reuse → drift | one slot ran 15 missions over 11.7h with flat ack latency and zero instruction drift; a long-parked slot's first `send` pays a one-time ~2min cold ack — pre-warm rostered slots before assigning | free (in-session) | PASS (session 08043ad6, round 8, 2026-12-04) |
+| free-for-teams roster → 2-way mission concurrency | 2 concurrent production missions ran in parallel on `08043ad6` and `264cfbac` — the first multi-mission concurrency measurement; both completed in 13.5 minutes wall-clock total versus ~30 minutes expected serially (single-run measurement; serial expectation inferred from the ~15-minute single-mission baseline); zero interference observed: no rate-limit errors and no cross-talk between sessions | free (in-session) | PASS — at least 2-way mission concurrency is supported (sessions 08043ad6+264cfbac, round 9, 2026-12-04) |
+| free-for-teams drains → concurrent polling | both `drain` polls ran cleanly against both sessions at once while the 2 missions were in flight; no poll interference observed | free (in-session) | PASS — drains can poll concurrently (sessions 08043ad6+264cfbac, round 9, 2026-12-04) |
 
 ## Environment prerequisites discovered (machine-specific, documented)
 
