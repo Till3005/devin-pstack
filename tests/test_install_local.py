@@ -45,7 +45,8 @@ class InstallLocalTest(unittest.TestCase):
         run_install(home=self.home)
         first = sorted(p.name for p in self.skills_dir().iterdir())
         result = run_install(home=self.home)
-        self.assertIn("installed 0 skills", result.stdout)
+        self.assertIn("installed 0 new skills", result.stdout)
+        self.assertIn(f"{len(first)} already linked", result.stdout)
         second = sorted(p.name for p in self.skills_dir().iterdir())
         self.assertEqual(first, second)
 

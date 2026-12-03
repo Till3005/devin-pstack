@@ -42,6 +42,8 @@ python3 scripts/local_sessions.py search \
 
 Use several short queries when the topic has synonyms, file names, PR names, or product names. Do not use `--all-workspaces` unless the user explicitly asked for cross-project recall.
 
+An empty result is not yet a finding. Sessions that ran from a parent folder of the workspace are excluded by default, so rerun the search with `--include-parent-workspaces` before concluding there is no history.
+
 When a cloud lane is available, also search cloud history for the same window and workspace. Label every result by source: `local` or `cloud`. Merge duplicates when a session appears in both.
 
 For one or two candidate chats, read them directly. For more, fan out across slices using the lane selected by the execution router. Each mining worker reads only its assigned sessions, skips the current session plus obvious noise, and returns one block per chat: topic, the user's goal, decisions, open threads, struggles and corrections, and artifacts, each citing the session id. Raw transcripts stay in workers. The main thread gets only findings. Pick worker cost per the Subagents section of **poteto-mode**.

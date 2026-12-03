@@ -49,13 +49,14 @@ do_status() {
 
 do_install() {
   mkdir -p "$TARGET_DIR"
-  local count=0 collisions=0
+  local count=0 already=0 collisions=0
   for skill in "$SKILLS_SRC"/*/; do
     [ -d "$skill" ] || continue
     name="$(link_name "$skill")"
     target="$TARGET_DIR/$name"
     if [ -L "$target" ] && [ "$(readlink "$target")" = "${skill%/}" ]; then
-      continue  # already ours
+      already=$((already+1))  # already ours
+      continue
     fi
     if [ -e "$target" ] || [ -L "$target" ]; then
       echo "skip (exists, not ours): $name — remove it first if you want the pstack version"
@@ -65,7 +66,7 @@ do_install() {
     ln -s "${skill%/}" "$target"
     count=$((count+1))
   done
-  echo "installed $count skills (collisions skipped: $collisions)"
+  echo "installed $count new skills ($already already linked, $collisions collisions skipped)"
   if [ -d "$AGENTS_SRC" ]; then
     mkdir -p "$AGENTS_TARGET_DIR"
     acount=0
