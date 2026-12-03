@@ -2,6 +2,27 @@
 
 All notable changes to this port. Since 1.0.0, versioning follows the port rather than upstream pstack; older entries retain their upstream-tracking `+devin.N` names.
 
+## [1.4.1] — the empirical release
+
+The cloud lane meets reality for the first time: a live verification
+pass writes PASS rows into the harness matrix, catalogs the 121 tools
+a cloud session actually exposes, and yields a v3-API control plane
+that opens lite-mode cloud sessions at 0.0 ACU.
+
+### Added
+- `cloud_session.py`: v3 API control plane — create, status, messages, and list for cloud sessions, including lite-mode sessions at 0.0 ACU; fixes the silently-ignored CLI `--model` trap.
+- `docs/harness/cloud-tool-surface.md`: the 121-tool capability catalog from a live cloud probe; the two-layer mode reality documented.
+- `dogfooding-a-skill` playbook, the 24th: execution as the executability proof.
+- `statechart`: live progress reporter — file-level events to stderr, TAP stdout untouched.
+- `watch-pr`: TLA+ regression specs committed — QueueMachine, StackWalk, Classify, and a reachability probe; 49,408 states verified clean.
+
+### Changed
+- `control-ui` names real tools, probes capability before acting, and gains a playwright fallback lane.
+- `statechart` gains reachability-probe guidance; the verification matrix carries the first live cloud-lane PASS rows.
+
+### Fixed
+- `recall` retries the parent workspace on empty results; the install script reports already-linked counts.
+
 ## [1.4.0] — the economical release
 
 Budgets resolve to real model values on both lanes: cloud execution
