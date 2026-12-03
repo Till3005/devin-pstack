@@ -23,7 +23,7 @@ Pin the window, the topic if named, and the workspace. "Recent" is a real range,
 
 Read the execution router at `../poteto-mode/references/execution-router.md`. Recall can use two history sources:
 
-- **Local Desktop history.** Use the read-only adapter at `scripts/local_sessions.py`. It reads `~/.local/share/devin/cli/sessions.db` or the platform equivalent, probes the schema, filters to the requested workspace and time window, and never writes to the database. Parent-folder sessions are excluded unless the caller explicitly passes `--include-parent-workspaces`; cross-project history requires `--all-workspaces`.
+- **Local Desktop history.** Use the read-only adapter at `scripts/local_sessions.py`. It reads `~/.local/share/devin/cli/sessions.db` or the platform equivalent, probes the schema, filters to the requested workspace and time window, and never writes to the database. Parent-folder sessions are excluded unless the caller explicitly passes `--include-parent-workspaces`; cross-project history requires `--all-workspaces`. `list` enumerates recent sessions without a query term; `search` finds them by content.
 - **Cloud history.** Only in a `cloud-native` session: direct `devin_session_search`, `devin_session_interact`, and `devin_session_events`. Local sessions do not read cloud history at all; recall there is local-only by design.
 
 Treat the local database schema as private and unstable. If the adapter returns anything other than `schema-probed`, fall back to `devin list --format json` when the CLI is authenticated, plus user-supplied exports. Mark event-level local evidence unavailable.

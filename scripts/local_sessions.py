@@ -181,6 +181,36 @@ def load_sessions(db: sqlite3.Connection, since: int, workspace: str | None, all
     return [row for row in rows if workspace_matches(row, workspace, all_workspaces, include_parent)]
 
 
+def chain_messages(db: sqlite3.Connection, session: sqlite3.Row) -> list[sqlite3.Row]:
+    """Message rows on the session's main chain.
+
+    message_nodes is a forest: the main agent chain plus subagent and
+    context-branch chains that each re-record the shared prefix messages.
+    Walking parent_node_id from sessions.main_chain_id yields the canonical
+    transcript without those transcription duplicates. When the head is
+    unknown we return every node rather than guessing.
+    """
+    head = session['main_chain_id'] if 'main_chain_id' in session.keys() else None
+    if head is not None and str(head) != '':
+        rows = db.execute(
+            'with recursive chain(node_id) as ('
+            '  select ? union'
+            '  select m.parent_node_id from message_nodes m'
+            '  join chain c on c.node_id = m.node_id'
+            '  where m.session_id = ? and m.parent_node_id is not null)'
+            ' select node_id, chat_message, created_at from message_nodes'
+            ' where session_id = ? and node_id in (select node_id from chain)'
+            ' order by created_at asc, node_id asc',
+            (head, session['id'], session['id']),
+        ).fetchall()
+        if rows:
+            return rows
+    return db.execute(
+        'select node_id, chat_message, created_at from message_nodes where session_id=? order by created_at asc',
+        (session['id'],),
+    ).fetchall()
+
+
 def search(args: argparse.Namespace) -> dict[str, Any]:
     path = Path(args.db).expanduser()
     probe = probe_schema(path)
@@ -203,10 +233,7 @@ def search(args: argparse.Namespace) -> dict[str, Any]:
         sessions = load_sessions(db, since, args.workspace, args.all_workspaces, getattr(args, 'include_parent_workspaces', False))
         for session in sessions:
             sid = session['id']
-            rows = db.execute(
-                'select node_id, chat_message, created_at from message_nodes where session_id=? order by created_at asc',
-                (sid,),
-            ).fetchall()
+            rows = chain_messages(db, session)
             matches = []
             for row in rows:
                 content, role = message_content(row['chat_message'])
@@ -235,6 +262,47 @@ def search(args: argparse.Namespace) -> dict[str, Any]:
                 break
     finally:
         db.close()
+    if (
+        not result['results']
+        and args.workspace
+        and not args.all_workspaces
+        and not getattr(args, 'include_parent_workspaces', False)
+    ):
+        print(
+            '0 results — if sessions may live in parent workspaces, retry with --include-parent-workspaces',
+            file=sys.stderr,
+        )
+    return result
+
+
+def list_sessions(args: argparse.Namespace) -> dict[str, Any]:
+    path = Path(args.db).expanduser()
+    probe = probe_schema(path)
+    result: dict[str, Any] = {
+        'schema_version': SCHEMA_VERSION,
+        'source': 'local-sessions-db',
+        'schema_status': probe['schema_status'],
+        'workspace': args.workspace,
+        'sessions': [],
+    }
+    if probe['schema_status'] != 'schema-probed':
+        result['error'] = 'local session database schema unavailable'
+        return result
+    since = int(time.time()) - args.days * 86400 if args.days else 0
+    db = connect(path)
+    try:
+        sessions = load_sessions(db, since, args.workspace, args.all_workspaces, getattr(args, 'include_parent_workspaces', False))
+        for session in sessions[: args.limit]:
+            result['sessions'].append({
+                'session_id': session['id'],
+                'title': session['title'],
+                'working_directory': session['working_directory'],
+                'created_at': session['created_at'],
+                'last_activity_at': session['last_activity_at'],
+                'message_count': len(chain_messages(db, session)),
+            })
+    finally:
+        db.close()
     return result
 
 
@@ -259,10 +327,7 @@ def get_session(args: argparse.Namespace) -> dict[str, Any]:
         if not workspace_matches(session, args.workspace, args.all_workspaces, getattr(args, 'include_parent_workspaces', False)):
             result['error'] = 'session outside requested workspace'
             return result
-        rows = db.execute(
-            'select node_id, chat_message, created_at from message_nodes where session_id=? order by created_at asc limit ?',
-            (args.session_id, args.max_messages),
-        ).fetchall()
+        rows = chain_messages(db, session)[: args.max_messages]
         messages = []
         for row in rows:
             content, role = message_content(row['chat_message'])
@@ -311,6 +376,13 @@ def main() -> int:
     search_p.add_argument('--matches-per-session', type=int, default=3)
     search_p.add_argument('--snippet-chars', type=int, default=220)
 
+    list_p = sub.add_parser('list')
+    list_p.add_argument('--workspace', default=os.getcwd())
+    list_p.add_argument('--all-workspaces', action='store_true')
+    list_p.add_argument('--include-parent-workspaces', action='store_true')
+    list_p.add_argument('--days', type=int, default=0)
+    list_p.add_argument('--limit', type=int, default=10)
+
     get_p = sub.add_parser('get')
     get_p.add_argument('--session-id', required=True)
     get_p.add_argument('--workspace', default=os.getcwd())
@@ -323,7 +395,12 @@ def main() -> int:
     if args.command == 'schema':
         emit(probe_schema(Path(args.db).expanduser()))
         return 0
-    data = search(args) if args.command == 'search' else get_session(args)
+    if args.command == 'search':
+        data = search(args)
+    elif args.command == 'list':
+        data = list_sessions(args)
+    else:
+        data = get_session(args)
     emit(data)
     return 0 if 'error' not in data else 2
 
