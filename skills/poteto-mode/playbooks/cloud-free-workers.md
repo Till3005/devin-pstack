@@ -19,12 +19,22 @@ WORKER <nonce>: <one-line goal>
 Repo: <public clone URL or pushed branch>. Do not push to main; open a PR or report text.
 Task: <fully self-contained scope — a cloud worker cannot see local uncommitted state>
 Verify: <a check the worker can run and pass/fail>
+Permissions: if a tool stalls on an interactive grant, record it and move on — never wait for it.
 Finish with a final message shaped exactly (the event stream truncates
 message text at 4000 chars — keep the whole report under the cap):
 RESULT: PASS|ISSUES|BLOCKED
 <summary lines with evidence>
 ```
 
-Constraints: secrets never go in briefs — cloud workers get a fresh VM with no local credentials and nothing the brief does not carry. Point them at pushed branches and public state only. There is no `notify_on_response` or `run_workflow` on this substrate — in `local-full` terms the drain poll is the whole coordination, so keep N small and tasks independent.
+Constraints: secrets never go in briefs — cloud workers get a fresh VM with no local credentials and nothing the brief does not carry. Point them at pushed branches and public state only. Git work goes through the `git_*` tools — `gh` is unauthenticated inside cloud sessions. There is no `notify_on_response` or `run_workflow` on this substrate — in `local-full` terms the drain poll is the whole coordination, so keep N small and tasks independent.
+
+#### Orchestration
+
+Pick the coordinator by where it must stay awake:
+
+- **Local driver (verified — the default above).** The local pstack session drives workers through `scripts/cloud_session.py list`/`drain`/`send` over the v3 API. Preferred for interactive use: the coordinator sees local state, and the human is already present for the start clicks.
+- **Cloud coordinator (schema-verified; designed, not yet proven).** A coordinator cloud session drives sibling sessions in-session through `devin_session_interact` — `get`/`message`/`sleep`/`terminate`/`archive`/`get_messages`, with `session_id` accepting a list — cloud-side orchestration without the REST API, the fit for unattended cloud fleets where no local driver stays awake. Its own start obeys the same rule: a free coordinator is human-started, a scripted one is paid. No interact-driven fleet has run yet — treat it as a design to verify on first use.
+
+**Permission-pending boundary.** Some mutations stall on an interactive grant instead of executing — `devin_shared_file_manage` `subscribe`/`delete` returned `Permission requested... This action has NOT happened yet`. Briefs must tell workers to record a pending grant and continue, never block on it: from the drain side a stalled worker looks like a suspended session, not a completed wait.
 
 **Reply:** the briefs handed off, the session ids matched to nonces, each worker's verdict with evidence, and any suspensions or gaps.

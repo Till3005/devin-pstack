@@ -88,6 +88,18 @@ cloud_modes:
 
 Validate every real cloud mode before writing it. In a `cloud-native` session use the available direct evidence you have: a `devin_session_create` rejection lists allowed modes at both layers — 422 for values outside the schema enum, 400 "not available for this user" for schema-valid modes the account lacks. Server error text is the only authority; the tool description's own enum is outdated (verified 2026-12-03: it names `swe-2-flash-*`/`swe21-*` modes matching neither server list). In a local session, `scripts/cloud_session.py create` reaches the same v3 sessions API when the personal token in `~/.local/share/devin/credentials.toml` exists, so a rejection there is equally real evidence; without credentials, offer the documented set — `ultra`, `fusion`, `normal`, `fast`, `fast-ultra`, `lite`, `swe-2-medium`, `swe-2-high`, `swe-2-max` — and let the user remove unavailable modes. Never use `devin --cloud -p --model <mode>` as evidence: the CLI silently ignores `--model` for cloud sessions, which always read back `devin_mode: fusion`. Never write a mode the user rejects. `inherit-parent` and `auto` are always valid aliases and mean omit `devin_mode` for cloud children.
 
+Capabilities also differ by mode, verified 2026-12-03 ([verification matrix](../../docs/harness/verification-matrix.md)). Only `fusion`, `lite`, and `free-for-teams` were enumerated; the other modes are unprobed, so treat blanks as unknown.
+
+| Capability | `fusion` | `lite` | `free-for-teams` |
+| --- | --- | --- | --- |
+| `testing_agent` | present | absent | present |
+| `run_subagent` | absent | absent | absent |
+| File-edit tools (`read`/`write`/`edit`/`MultiEdit`/`grep`/`find_file_by_name`) | absent | — | present |
+| `view_image`, `devin_campaign_manage` | present | — | absent |
+| Surface size / pstack skills | 128 tools | — | 135 tools, full skill library (`devin-pstack:*`) |
+
+Mode-independent cloud facts: `devin_session_interact` lets any session get, message, sleep, terminate, archive, and read messages of other sessions (`session_id` takes a list) — cloud-side orchestration without the REST API. `gh` is unauthenticated inside cloud sessions, so `git_*` tools are the sole git control plane. Some mutations return `Permission requested...` and stall on an interactive grant instead of executing; unattended workers must report them, not wait.
+
 ### 4. Choose local role profiles
 
 Local execution uses profiles because `run_subagent` takes `profile` plus task and background fields — there is no `devin_mode` and no model flag on the call itself. The model-selection chain that actually exists in this CLI:
