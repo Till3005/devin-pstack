@@ -20,8 +20,13 @@ from typing import Any
 DEFAULT_API_BASE = 'https://api.devin.ai'
 CREDENTIALS = Path.home() / '.local/share/devin/credentials.toml'
 CONFIG = Path.home() / '.config/devin/config.json'
-# lite measured acus_consumed 0.0 (free) and the CLI gives cloud sessions no
-# way to choose a mode, so an explicit free default beats a silent fusion one.
+# lite is the cheapest devin_mode the v3 API accepts — still a paid mode that
+# draws real plan quota on self-serve accounts. acus_consumed is the
+# enterprise meter; it reads 0.0 on self-serve plans regardless of spend, so
+# it is not a cost signal there. The genuinely free mode (the interactive
+# picker's SWE-2.x entries) is not selectable through this API, and the CLI
+# gives cloud sessions no way to choose a mode, so an explicit cheap default
+# beats a silent fusion one.
 DEFAULT_MODE = 'lite'
 SESSION_FIELDS = (
     'session_id', 'title', 'url', 'devin_mode', 'selected_devin_mode', 'status',
@@ -162,7 +167,8 @@ def build_parser() -> argparse.ArgumentParser:
     prompt.add_argument('--prompt')
     prompt.add_argument('--prompt-file')
     create_p.add_argument('--mode', default=DEFAULT_MODE,
-                         help='devin_mode for the session; default lite (measured acus_consumed 0.0)')
+                         help='devin_mode for the session; default lite (cheapest '
+                              'API-selectable mode; still consumes plan quota)')
     create_p.add_argument('--title')
 
     status_p = sub.add_parser('status')

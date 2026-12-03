@@ -4,6 +4,14 @@ All notable changes to this port. Since 1.0.0, versioning follows the port rathe
 
 ## [1.4.1] — the empirical release
 
+> **Correction (2026-12-03, same day):** the "0.0 ACU" readings below were
+> reported as evidence that lite cloud sessions are free. They are not.
+> `acus_consumed` is the enterprise meter; self-serve plans do not meter in
+> ACU at all, so a 0.0 reading proves nothing. Lite is a paid mode that
+> draws real plan quota. The only zero-cost cloud sessions are the
+> interactive picker's SWE-2.x entries ("Free (powered by SWE-2)"), which
+> the v3 API cannot select.
+
 The cloud lane meets reality for the first time: a live verification
 pass writes PASS rows into the harness matrix, catalogs the 121 tools
 a cloud session actually exposes, and yields a v3-API control plane

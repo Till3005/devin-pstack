@@ -63,7 +63,7 @@ After setup, start a new chat. The execution rule applies to new sessions and ne
 
 ## Keep the cost in check
 
-pstack spends extra tokens on subagents, cloud child sessions, and review panels. That's the price of the rigor. To spend fewer:
+pstack spends extra tokens on subagents, cloud child sessions, and review panels. That's the price of the rigor. Two honest facts shape the options (verified 2026-12-03): every `devin_mode` the v3 API can select consumes real plan quota on self-serve accounts — `lite` is the cheapest scripted cloud session, not a free one, and `acus_consumed` reads 0.0 on self-serve plans regardless of spend, so it is not a cost meter. The only zero-cost cloud sessions are interactive: pick a SWE-2.x entry ("Free (powered by SWE-2)") in the agent selector before the first message, bounded by plan concurrency (Pro 2, Max 4). Automated cloud fan-out always spends quota. To spend fewer:
 
 - Rerun `/setup-pstack` and pick a smaller reasoning budget.
 - Prefer local subagents for same-machine research and verification when they meet the contract.

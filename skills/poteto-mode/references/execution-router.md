@@ -10,7 +10,7 @@ Read this before any pstack skill spawns workers, schedules work, inspects memor
 | `local-full` | The current session is Desktop/CLI local. Everything runs locally. There is no cloud dependency. |
 | `blocked` | Physical impossibility or a cloud-resident resource. Stop before side effects. |
 
-There is no cloud-proxy lane: lane decisions never route local work through cloud, and local lanes never depend on it. One measured exception exists for direct control-plane calls, not lane execution: `scripts/cloud_session.py` reaches the v3 sessions API from a local session — it creates a cloud session with an explicit `devin_mode` (the CLI's `--model` flag is silently ignored for cloud sessions, which always read back `fusion`) and reads session status, messages, and ACU. A session spawned that way is fire-and-poll, not a managed pstack worker: no `notify_on_response`, no `run_workflow`.
+There is no cloud-proxy lane: lane decisions never route local work through cloud, and local lanes never depend on it. One measured exception exists for direct control-plane calls, not lane execution: `scripts/cloud_session.py` reaches the v3 sessions API from a local session — it creates a cloud session with an explicit `devin_mode` (the CLI's `--model` flag is silently ignored for cloud sessions, which always read back `fusion`) and reads session status, messages, and `acus_consumed` (the enterprise meter — not a cost signal on self-serve plans). A session spawned that way is fire-and-poll, not a managed pstack worker: no `notify_on_response`, no `run_workflow`.
 
 ### Sub-modes of `local-full`
 

@@ -8,6 +8,11 @@ Cloud session (`8714671f4a44403cb987cf5de1faccd0`). Rows marked with
 that session tested real tool responses, not documentation. The full
 enumerated catalog is in [cloud-tool-surface.md](./cloud-tool-surface.md).*
 
+*2026-12-03 round 2: depth probes ran inside session
+`a487374bdb5542e8af94d276fc12f4a2` (lite mode). Rows marked `a487374b`
+executed the real tool end to end — including a real workflow run that
+spawned a real lite child session.*
+
 ## Surfaces — all PASS
 
 | Surface | Test | Result |
@@ -33,9 +38,16 @@ enumerated catalog is in [cloud-tool-surface.md](./cloud-tool-surface.md).*
 | wake health → caffeinate | primitive run | zero | PASS |
 | cloud children → `--cloud` sessions | session executed remotely | minimal | PASS |
 | cloud git tools → `git_view_pr` / `git_pr_checks` | real data on cli/cli#15213; commit hash and 7 check names matched GitHub ground truth | one cloud session | PASS (session 8714671f, 2026-12-03) |
-| cloud children → nested `devin_session_create` | lite child created, `notify_on_response` arrived, `sentinel.txt` output read back independently | 0.0 ACU recorded | PASS (session 8714671f, 2026-12-03) |
+| cloud children → nested `devin_session_create` | lite child created, `notify_on_response` arrived, `sentinel.txt` output read back independently | lite session (plan quota; `acus_consumed` read 0.0 but is not a self-serve cost meter) | PASS (session 8714671f, 2026-12-03) |
 | cloud heartbeat → `devin_reminder_manage` RRULE `COUNT=1` | one-shot reminder fired ~1 min after schedule as an automation message in-session | one cloud session | PASS (session 8714671f, 2026-12-03) |
 | automations → `devin_automation_manage` | create → read → delete → 404 round-trip | one cloud session | PASS (session 8714671f, 2026-12-03) |
+| cloud workflows → `run_workflow` | real run `wfr-5e47ef80a1b64fe283b723f278d24375`: spawned lite child `0528003eb55041a1aa10420b6b929851`, sentinel `R2-WORKFLOW-SENTINEL-8842` round-tripped through structured output | one workflow child session | PASS (session a487374b, 2026-12-03) |
+| cloud memory → `memory_sync` | sentinel `R2-MEMORY-3317` written to `~/memory/<user>/MEMORY.md`, synced ("Synced 7 files"), grep read-back + `de27789 Memory sync` git commit, then deleted and re-synced | free (in-session) | PASS (session a487374b, 2026-12-03) |
+| cloud recall → `devin_session_search` | query "Verify Cloud Session Capabilities" returned round-1 session `8714671f` with matching title/snippet plus the probing session itself | free (in-session) | PASS (session a487374b, 2026-12-03) |
+| cloud recall → `devin_session_insights` | `get` on own session returned correct title/status/url and real fields (`session_size=xs`, `acus_consumed=0.0`); analysis absent until `generate` | free (in-session) | PASS (session a487374b, 2026-12-03) |
+| cloud tasks → task CRUD | `task_create` R2-TASK-5571 → `task_list` read-back → update in_progress → completed; real ID round-trip | free (in-session) | PASS (session a487374b, 2026-12-03) |
+| cloud media → `generate_image` | real 799 KB PNG at `/tmp/r2-red-square.png` by `gpt-image-2.6-flare`, saved locally and returned inline | free (in-session) | PASS (session a487374b, 2026-12-03) |
+| cloud artifacts → `html_artifact_create` + `html_artifact_compile` | create wrote JSX starter + `/tmp/kit.d.ts`; compile produced self-contained 3980-byte `/tmp/r2-artifact.html` | free (in-session) | PASS (session a487374b, 2026-12-03) |
 
 ## Environment prerequisites discovered (machine-specific, documented)
 
@@ -46,6 +58,8 @@ enumerated catalog is in [cloud-tool-surface.md](./cloud-tool-surface.md).*
 ## Honest edges
 
 - Multi-model arena quality across swe variants: not cost-tested (would need paid lightning tiers for the interesting axis).
-- Cloud behavioral depth: the 2026-12-03 session closed the documentation-match gap for nested child fan-out, reminder wake, automation CRUD, and read-only git tools. Still open: mutating git tools (`git_take_over_pr`, `git_comment_on_pr`, `git_stack`), existence-verified only — cheapest close is a disposable repo and PR; `run_workflow` execution, parameters confirmed (`script_path`, `workflow_name`, `run_id`) but never run — cheapest close is one trivial two-stage workflow; Slack delivery, the `slack` tool exists but the test session was not connected — cheapest close is an org Slack sandbox.
+- Cloud behavioral depth: the 2026-12-03 sessions closed the documentation-match gap for nested child fan-out, reminder wake, automation CRUD, read-only git tools, workflow execution, memory sync, session search/insights, task CRUD, image generation, and HTML artifacts. Still open: mutating git tools (`git_take_over_pr`, `git_comment_on_pr`, `git_stack`), existence-verified only. Round 2 pinned the blocker precisely: `propose_new_repo` only sends the user a click-card — autonomous repo creation is impossible (the tool description forbids CLI or provider-API creation: "This is the only way to create one"). Cheapest close is the user creating one disposable repo once, then a create-PR → comment → view round-trip on it. Also open: Slack delivery — the `slack` tool exists but no test session was connected; cheapest close is an org Slack sandbox.
+- `testing_agent`: PARTIAL. The directly-callable tool exists with a schema, but it delegates to `run_subagent`, which is absent from lite-mode cloud sessions (tool search: "No tool or namespace named: run_subagent"). The only existence evidence for the subagent lane in-session is `read_subagent`'s description ("For the testing agent, blocking calls allow timeouts up to 2700 seconds"). This is a mode-dependent capability — record the session mode alongside any subagent verdict.
 - Cloud `devin_mode` set is two-layer: a 422 rejection enumerates the schema enum (9 values: `normal`, `fast`, `fusion`, `lite`, `ultra`, `fast-ultra`, `swe-2-medium`, `swe-2-high`, `swe-2-max`), but account availability is narrower — `swe-2-medium` was rejected "not available for this user" with only the six non-swe-2 modes listed on the verified account. The tool's own doc enum (`swe-2-flash-*`, `swe21-*`) matches neither server list; server error text is the only authority. Mode cost ordering remains unfalsified — acceptance is verified, ordering is not.
+- Cost framing correction (2026-12-03): the lite child's `acus_consumed: 0.0` was originally reported here as evidence the session was free. It is not — `acus_consumed` is the enterprise meter and self-serve plans do not meter in ACU at all, so 0.0 proves nothing. Lite draws real plan quota. The verified free path is interactive-only: the picker's SWE-2.x entries ("Free (powered by SWE-2)", Pro 2 / Max 4 concurrent). The v3 API cannot select them (`swe-2-1`, `swe-2-flash`, `free` all 422), so every API-created session consumes quota regardless of mode. The verification verdict above stands; only the cost reading was wrong.
 - benny automations: Slack-integrated surface, untested here for lack of an org Slack setup. The pack itself documents both lanes (launchd-triggered locally), so treat it as unverified rather than cloud-only.

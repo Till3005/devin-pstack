@@ -67,6 +67,8 @@ Apply the budget on the cost ladder `ultra` > `normal` > `fast` > `fast-ultra` >
 
 The `devin_mode` schema enum also includes `swe-2-medium`, `swe-2-high`, and `swe-2-max`; they are valid `cloud_modes` values but have no documented cost or capability ordering, so the ladder does not place them. Schema acceptance is not account availability: verified live on 2026-12-03, an account rejected `swe-2-medium` with "not available for this user" and listed only the six non-swe-2 modes. The `swe-2-*` tiers exist in the schema but are not enabled for every account — confirm against a real rejection before writing one. Two namespace traps to keep straight: `adaptive` is a `devin models` router id, not a `devin_mode` — never write it under `cloud_modes`; and slugs like `swe-2-1-high` are CLI model ids, not modes, even though `swe-2-medium`, `swe-2-high`, and `swe-2-max` coincidentally exist in both namespaces.
 
+Cost semantics, verified 2026-12-03: every `devin_mode` the v3 API can select consumes real plan quota on self-serve accounts. `lite` is the cheapest rung, not a free one, and `acus_consumed` is the enterprise meter — it reads 0.0 on self-serve plans regardless of spend, so never cite it as cost evidence. A genuinely free cloud session exists only through the interactive agent picker (CLI `/model` before the first message, Desktop, webapp): the SWE-2.x entries are "Free (powered by SWE-2)" and draw a concurrency quota (Pro 2, Max 4) instead of plan quota. The API cannot select them, so scripted cloud fan-out always spends quota — a `small` budget buys cheaper quota, never zero quota.
+
 Defaults:
 
 ```yaml
@@ -115,7 +117,7 @@ Meanings:
 
 If the user wants pinned local models, the step-3 budget picks the model id, gated on `devin models list` output for this account:
 
-- `small` → `swe-2-1-low`. The SWE-2.1 family is Free at every reasoning level — zero-cost fan-out.
+- `small` → `swe-2-1-low`. The SWE-2.1 family is Free at every reasoning level — zero-cost fan-out. (The SWE-2.x free promotions cover local Desktop/CLI runs only, never cloud sessions.)
 - `medium` → `swe-2-1` (still Free) or `adaptive` (the router id, roughly $0.50 in / $2 out per 1M).
 - `large` → `adaptive` or a detected frontier slug such as `claude-opus-5-5-medium`.
 
