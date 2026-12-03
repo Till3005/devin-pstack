@@ -454,5 +454,106 @@ class DrainTest(unittest.TestCase):
         self.assertEqual([m['message'] for m in result['final_messages']], ['msg 1'])
 
 
+class SendTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.credentials, self.config = write_auth(self.tmp.name)
+        self.api = mock.patch.object(cloud_session, 'api_request').start()
+        self.addCleanup(mock.patch.stopall)
+        self.addCleanup(self.tmp.cleanup)
+
+    def argv(self, *rest):
+        return ['--credentials', self.credentials, '--config', self.config, *rest]
+
+    def session(self, mode_marker):
+        return {'session_id': 's9', 'selected_devin_mode': mode_marker,
+                'status': 'running'}
+
+    def test_send_free_for_teams_needs_no_flag(self):
+        self.api.side_effect = [
+            self.session('free-for-teams'),
+            {'session_id': 's9', 'status': 'running'},
+        ]
+        code, out = run(self.argv('send', 's9', 'hello worker'))
+        self.assertEqual(code, 0)
+        get_call, post_call = self.api.call_args_list
+        self.assertEqual(get_call[0][1], 'GET')
+        self.assertTrue(get_call[0][2].endswith('/sessions/s9'))
+        self.assertEqual(post_call[0][1], 'POST')
+        self.assertTrue(post_call[0][2].endswith('/sessions/s9/messages'))
+        self.assertEqual(post_call[0][3], {'message': 'hello worker'})
+        result = json.loads(out)
+        self.assertEqual(result['session_id'], 's9')
+        self.assertEqual(result['status'], 'running')
+        self.assertEqual(result['injected_chars'], len('hello worker'))
+
+    def test_send_fusion_blocked_without_flag(self):
+        self.api.return_value = self.session('fusion')
+        code, out = run(self.argv('send', 's9', 'hello'))
+        self.assertEqual(code, 2)
+        result = json.loads(out)
+        self.assertIn('fusion', result['error'])
+        self.assertIn('--confirm-paid', result['error'])
+        # Only the status GET ran; the waking POST never went out.
+        self.assertEqual(self.api.call_count, 1)
+
+    def test_send_fusion_passes_with_confirm_paid(self):
+        self.api.side_effect = [
+            self.session('fusion'),
+            {'session_id': 's9', 'status': 'running'},
+        ]
+        code, out = run(self.argv('send', 's9', 'hello', '--confirm-paid'))
+        self.assertEqual(code, 0)
+        self.assertEqual(self.api.call_count, 2)
+        self.assertEqual(json.loads(out)['injected_chars'], 5)
+
+    def test_send_null_or_absent_mode_blocked_without_flag(self):
+        sessions = [
+            {'session_id': 's9', 'selected_devin_mode': None},
+            {'session_id': 's9'},
+        ]
+        for session in sessions:
+            with self.subTest(session=session):
+                self.api.reset_mock()
+                self.api.return_value = session
+                code, out = run(self.argv('send', 's9', 'hello'))
+                self.assertEqual(code, 2)
+                result = json.loads(out)
+                self.assertIn('unknown', result['error'])
+                self.assertIn('--confirm-paid', result['error'])
+                self.assertEqual(self.api.call_count, 1)
+
+    def test_send_reads_message_file_utf8(self):
+        message = 'brief — snowman ☃'
+        path = Path(self.tmp.name) / 'message.txt'
+        path.write_text(message, encoding='utf-8')
+        self.api.side_effect = [
+            self.session('free-for-teams'),
+            {'session_id': 's9', 'status': 'running'},
+        ]
+        code, out = run(self.argv('send', 's9', '--file', str(path)))
+        self.assertEqual(code, 0)
+        self.assertEqual(self.api.call_args_list[1][0][3], {'message': message})
+        self.assertEqual(json.loads(out)['injected_chars'], len(message))
+
+    def test_send_rejects_text_and_file_together(self):
+        code, out = run(self.argv('send', 's9', 'hi', '--file', 'x'))
+        self.assertEqual(code, 2)
+        self.assertIn('error', json.loads(out))
+        self.api.assert_not_called()
+
+    def test_send_requires_text_or_file(self):
+        code, out = run(self.argv('send', 's9'))
+        self.assertEqual(code, 2)
+        self.assertIn('error', json.loads(out))
+        self.api.assert_not_called()
+
+    def test_send_rejects_empty_message(self):
+        code, out = run(self.argv('send', 's9', '   '))
+        self.assertEqual(code, 2)
+        self.assertIn('error', json.loads(out))
+        self.api.assert_not_called()
+
+
 if __name__ == '__main__':
     unittest.main()

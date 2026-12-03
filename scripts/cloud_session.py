@@ -47,6 +47,11 @@ ACTIVE_STATUS_DETAILS = frozenset({'working'})
 # done, but still reads as active. Drain treats waiting_for_user as settled
 # once a devin-source message exists in the transcript.
 WAITING_FOR_USER = 'waiting_for_user'
+# The only zero-quota mode, and the only sessions a human can start. `send`
+# gates on it: injecting a message spends no quota itself, but it wakes the
+# target into working, so any other selected_devin_mode — paid — requires
+# --confirm-paid before the POST goes out.
+FREE_MODE = 'free-for-teams'
 
 
 class ConfigError(Exception):
@@ -55,6 +60,10 @@ class ConfigError(Exception):
 
 class ApiError(Exception):
     """The v3 API was unreachable or returned a non-2xx response."""
+
+
+class ApprovalRequired(Exception):
+    """The command would wake a paid session without --confirm-paid."""
 
 
 def load_credentials(path: Path) -> dict[str, str]:
@@ -197,6 +206,38 @@ def messages(auth: dict[str, str], args: argparse.Namespace) -> dict:
     }
 
 
+def send(auth: dict[str, str], args: argparse.Namespace) -> dict:
+    """Inject a user-source message into an existing session. Sending creates
+    nothing and consumes no quota itself, but it wakes the target into
+    working — so the paid gate rides on the session's selected_devin_mode,
+    fetched with one GET before the POST."""
+    if args.text is not None and args.file is not None:
+        raise ConfigError('pass <text> or --file, not both')
+    if args.text is not None:
+        text = args.text
+    elif args.file is not None:
+        text = Path(args.file).read_text(encoding='utf-8')
+    else:
+        raise ConfigError('message text required: pass <text> or --file')
+    if not text.strip():
+        raise ConfigError('message is empty')
+    resource = f"/v3/organizations/{auth['org_id']}/sessions/{args.session_id}"
+    session = api_request(auth, 'GET', resource)
+    mode = session.get('selected_devin_mode') or 'unknown'
+    if mode != FREE_MODE and not args.confirm_paid:
+        raise ApprovalRequired(
+            f"session {args.session_id} has selected_devin_mode '{mode}'; a "
+            f"message wakes it into working and a paid session draws real "
+            f"plan quota. Confirm the user approved, then re-run with "
+            f"--confirm-paid.")
+    data = api_request(auth, 'POST', resource + '/messages', {'message': text})
+    return {
+        'session_id': args.session_id,
+        'status': data.get('status'),
+        'injected_chars': len(text),
+    }
+
+
 def list_sessions(auth: dict[str, str], args: argparse.Namespace) -> dict:
     items, _, total = paged_items(auth, f"/v3/organizations/{auth['org_id']}/sessions", args.limit)
     return {
@@ -330,6 +371,22 @@ def build_parser() -> argparse.ArgumentParser:
                          help='transcript page cap while walking to the tail')
     drain_p.add_argument('--max-chars', type=int, default=4000,
                          help='per-message character cap in the result')
+
+    send_p = sub.add_parser(
+        'send',
+        help='inject a user message into an existing session — the feed '
+             'lever for human-started free sessions. Waking a session whose '
+             'selected_devin_mode is not free-for-teams spends paid quota '
+             'and requires --confirm-paid')
+    send_p.add_argument('session_id')
+    send_p.add_argument('text', nargs='?',
+                        help='message text to inject; or use --file')
+    send_p.add_argument('--file',
+                        help='UTF-8 file to read the message from')
+    send_p.add_argument('--confirm-paid', action='store_true',
+                        help='attests the user approved waking a paid '
+                             'session; required unless the target reads '
+                             'free-for-teams')
     return parser
 
 
@@ -344,12 +401,12 @@ def main(argv: list[str] | None = None) -> int:
                        f"re-run with --confirm-paid."})
         return 2
     handlers = {'create': create, 'status': status, 'messages': messages,
-                'list': list_sessions, 'drain': drain}
+                'list': list_sessions, 'drain': drain, 'send': send}
     try:
         auth = resolve_auth(Path(args.credentials), Path(args.config))
         emit(handlers[args.command](auth, args))
         return 0
-    except (ConfigError, ApiError, OSError) as exc:
+    except (ConfigError, ApiError, ApprovalRequired, OSError) as exc:
         emit({'error': str(exc)})
         return 2
 
