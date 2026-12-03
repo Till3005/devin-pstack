@@ -2,6 +2,24 @@
 
 All notable changes to this port. Since 1.0.0, versioning follows the port rather than upstream pstack; older entries retain their upstream-tracking `+devin.N` names.
 
+## [1.4.3] — the free release
+
+The zero-quota cloud lane is real: `cloud_free_session.py` opens
+free-mode cloud sessions by driving the interactive picker's `/model`
+selection under a pty — the only path that creates them, since the v3
+API rejects free mode and `devin --cloud -p --model` silently ignores
+the flag. Verified live on devin 3000.16.11: a run on "SWE-2 Flash
+Medium (Preview)" round-tripped a sentinel, and the session reads back
+`devin_mode: null` via `cloud_session.py` — the signature that no paid
+mode was billed.
+
+### Added
+- `scripts/cloud_free_session.py`: `run --prompt|--prompt-file [--model "SWE-2 Flash"|"SWE-2.1"] [--timeout N] [--quiet-secs N] [--dry-run]`. Spawns `devin --cloud` under a pty, answers the terminal queries the TUI blocks on (`ESC[6n`, `ESC[?u`, `ESC[c`), sets the capability via the verbatim `/model <display name>` form with an arrow-picker fallback for older CLIs, and sends the prompt only after `✓ Capability set to <name>` is observed with no `Could not change the devin_version` unwind — a wrong-model session burns real quota. Paid modes are rejected up front. Turn completion rides the TUI's `OSC 7501` state transitions (idle after working) with a `--quiet-secs` fallback; `--dry-run` confirms the capability without spending a turn.
+- `tests/test_cloud_free_session.py`: 36 tests covering the pty driver, terminal-query answers, capability confirm and unwind handling, and the completion heuristics. 101 tests total across the suite.
+
+### Changed
+- `docs/harness/devin.md`: the two cloud levers documented as complementary — `cloud_session.py` speaks the v3 API and creates only paid-mode sessions; `cloud_free_session.py` creates the free-mode sessions the API cannot. The measured TUI mechanics are recorded: the terminal queries the driver must answer, verbatim `/model` display names over arrow-driving, and `OSC 7501` as the completion signal.
+
 ## [1.4.2] — the corrected release
 
 Claims get audited against the systems they describe: the published
