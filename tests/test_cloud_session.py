@@ -1,5 +1,6 @@
 import io
 import json
+import ssl
 import sys
 import tempfile
 import unittest
@@ -452,6 +453,90 @@ class DrainTest(unittest.TestCase):
         self.assertEqual(code, 0)
         result = json.loads(out)
         self.assertEqual([m['message'] for m in result['final_messages']], ['msg 1'])
+
+
+class DrainTransientTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.credentials, self.config = write_auth(self.tmp.name)
+        self.api = mock.patch.object(cloud_session, 'api_request').start()
+        self.sleep = mock.patch('time.sleep').start()
+        self.addCleanup(mock.patch.stopall)
+        self.addCleanup(self.tmp.cleanup)
+
+    def argv(self, *rest):
+        return ['--credentials', self.credentials, '--config', self.config, *rest]
+
+    def working(self):
+        return {'session_id': 's9', 'status': 'running', 'status_detail': 'working'}
+
+    def settled(self):
+        return {'session_id': 's9', 'status': 'suspended', 'status_detail': 'inactivity'}
+
+    def transcript(self):
+        return {'items': [{'event_id': 'e0', 'source': 'devin', 'message': 'done'}],
+                'has_next_page': False}
+
+    def test_drain_retries_a_transient_ssl_error_then_completes(self):
+        self.api.side_effect = [
+            ssl.SSLError('UNEXPECTED_EOF_WHILE_READING'),
+            self.settled(),
+            self.transcript(),
+        ]
+        code, out = run(self.argv('drain', 's9', '--interval', '5'))
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertFalse(result['timed_out'])
+        self.assertEqual(result['transient_failures'], 1)
+        self.assertEqual(result['polls'], 1)
+        self.sleep.assert_called_once_with(5)
+
+    def test_drain_gives_up_after_ten_consecutive_transient_failures(self):
+        self.api.side_effect = ssl.SSLError('UNEXPECTED_EOF_WHILE_READING')
+        code, out = run(self.argv('drain', 's9', '--interval', '5'))
+        self.assertEqual(code, 2)
+        result = json.loads(out)
+        self.assertIn('transient', result['error'])
+        cap = cloud_session.MAX_CONSECUTIVE_TRANSIENT_FAILURES
+        self.assertEqual(self.api.call_count, cap)
+        self.assertEqual(self.sleep.call_count, cap - 1)
+
+    def test_drain_api_error_still_fails_fast(self):
+        self.api.side_effect = cloud_session.ApiError(
+            'GET /v3/organizations/org-test123/sessions/s9 failed: HTTP 403 forbidden')
+        code, out = run(self.argv('drain', 's9'))
+        self.assertEqual(code, 2)
+        self.assertIn('403', out)
+        self.assertEqual(self.api.call_count, 1)
+        self.sleep.assert_not_called()
+
+    def test_drain_resets_consecutive_count_on_a_successful_poll(self):
+        fail = ssl.SSLError('UNEXPECTED_EOF_WHILE_READING')
+        self.api.side_effect = (
+            [fail] * 9 + [self.working()] + [fail] * 9
+            + [self.settled(), self.transcript()]
+        )
+        code, out = run(self.argv('drain', 's9', '--interval', '5'))
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertEqual(result['transient_failures'], 18)
+        self.assertEqual(result['polls'], 2)
+
+    def test_drain_retries_urlerror_with_a_socket_reason(self):
+        self.api.side_effect = [
+            urllib.error.URLError(TimeoutError('timed out')),
+            self.settled(),
+            self.transcript(),
+        ]
+        code, out = run(self.argv('drain', 's9'))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)['transient_failures'], 1)
+
+    def test_drain_fails_fast_on_urlerror_with_a_non_socket_reason(self):
+        self.api.side_effect = urllib.error.URLError('request blocked by proxy')
+        code, out = run(self.argv('drain', 's9'))
+        self.assertEqual(code, 2)
+        self.assertEqual(self.api.call_count, 1)
 
 
 class DiscoverTest(unittest.TestCase):

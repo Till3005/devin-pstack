@@ -9,8 +9,11 @@ session created here keeps running after the local CLI relay exits.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import re
+import socket
+import ssl
 import sys
 import time
 import urllib.error
@@ -306,6 +309,33 @@ def final_assistant_messages(items: list) -> list:
     return items[first:last + 1]
 
 
+# Drain polls for the whole --timeout window, so a transport drop that
+# would kill a one-shot caller must not kill it — the harvest loop died
+# twice in production to `ssl.SSLError: UNEXPECTED_EOF_WHILE_READING`
+# escaping api_request as a raw exception while the cloud session itself
+# was unaffected. A transient failure counts, sleeps the normal interval,
+# and retries; a consecutive streak this long means the network is really
+# down and the drain gives up. HTTP-level failures still arrive as
+# ApiError and fail fast.
+TRANSIENT_POLL_ERRORS = (
+    ssl.SSLError, socket.timeout, http.client.RemoteDisconnected,
+    urllib.error.URLError,
+)
+MAX_CONSECUTIVE_TRANSIENT_FAILURES = 10
+
+
+def transient_network_error(exc: BaseException) -> bool:
+    """Whether a failed drain poll is worth retrying: transport drops
+    (TLS EOF, timeout, reset, disconnect) are, HTTP-level failures are
+    not. URLError carries the underlying cause in `reason`, so it counts
+    only when that reason is itself a socket-level error."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return False
+    if isinstance(exc, urllib.error.URLError):
+        return isinstance(exc.reason, OSError)
+    return True
+
+
 def drain(auth: dict[str, str], args: argparse.Namespace) -> dict:
     """Poll a session until it settles or --timeout, then read back the
     final assistant message(s). This is the missing lever for sessions the
@@ -314,30 +344,47 @@ def drain(auth: dict[str, str], args: argparse.Namespace) -> dict:
     resource = f"/v3/organizations/{auth['org_id']}/sessions/{args.session_id}"
     deadline = time.monotonic() + args.timeout
     polls = 0
+    transient_failures = 0
+    consecutive_transient = 0
     timed_out = True
     summary: dict = {}
     while True:
-        summary = session_summary(api_request(auth, 'GET', resource))
-        polls += 1
-        if session_waiting_for_user(summary):
-            # A parked worker writes nothing more until the user replies,
-            # so once it has spoken the transcript is final. Before the
-            # first devin message it may just be starting — keep polling
-            # and let the timeout stay the fallback.
-            probe, _, _ = paged_items(auth, resource + '/messages',
-                                      args.max_messages)
-            if any(item.get('source') == 'devin' for item in probe):
+        try:
+            summary = session_summary(api_request(auth, 'GET', resource))
+            probe = None
+            if session_waiting_for_user(summary):
+                probe, _, _ = paged_items(auth, resource + '/messages',
+                                          args.max_messages)
+        except TRANSIENT_POLL_ERRORS as exc:
+            if not transient_network_error(exc):
+                raise
+            transient_failures += 1
+            consecutive_transient += 1
+            if consecutive_transient >= MAX_CONSECUTIVE_TRANSIENT_FAILURES:
+                raise ApiError(
+                    f"drain: {consecutive_transient} consecutive transient "
+                    f"network failures polling session {args.session_id}; "
+                    f"last error: {exc}")
+        else:
+            consecutive_transient = 0
+            polls += 1
+            if probe is not None:
+                # A parked worker writes nothing more until the user
+                # replies, so once it has spoken the transcript is final.
+                # Before the first devin message it may just be starting —
+                # keep polling and let the timeout stay the fallback.
+                if any(item.get('source') == 'devin' for item in probe):
+                    timed_out = False
+                    break
+            elif not session_active(summary):
                 timed_out = False
                 break
-        elif not session_active(summary):
-            timed_out = False
-            break
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             break
         time.sleep(min(args.interval, remaining))
     items, more, _ = paged_items(auth, resource + '/messages', args.max_messages)
-    return {
+    result = {
         'session_id': args.session_id,
         'status': summary.get('status'),
         'status_detail': summary.get('status_detail'),
@@ -347,6 +394,9 @@ def drain(auth: dict[str, str], args: argparse.Namespace) -> dict:
         'final_messages': [message_summary(item, args.max_chars)
                            for item in final_assistant_messages(items)],
     }
+    if transient_failures:
+        result['transient_failures'] = transient_failures
+    return result
 
 
 def emit(data: Any) -> None:
