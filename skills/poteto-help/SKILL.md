@@ -125,7 +125,7 @@ Playbooks are step lists inside `/poteto-mode`, not skills, so they have no slas
 - "full autopilot on this queue" runs Autopilot-full. "autopilot, don't merge" runs Autopilot-stack.
 - "run the eval playbook" runs Eval.
 - "dogfood this skill" runs Dogfooding a skill.
-- "fan out on free cloud workers" or "run this on free sessions" runs Cloud free workers — the human-started zero-quota pattern.
+- "fan out on free cloud workers" or "run this on free sessions" runs Cloud free workers — the human-started zero-quota pattern. "Run a fleet of free workers over these missions" runs its Free-fleet orchestration section.
 
 Without `/poteto-mode`, a phrase such as "babysit this pr" runs ad-hoc instead of following the playbook. The Playbooks section of [`poteto-mode`](../poteto-mode/SKILL.md) lists every playbook. [Guide page 6](../../docs/guide/06-verify-and-ship.md) covers opening, babysitting, and landing a PR.
 

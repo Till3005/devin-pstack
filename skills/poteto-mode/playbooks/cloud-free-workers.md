@@ -37,4 +37,62 @@ Pick the coordinator by where it must stay awake:
 
 **Permission-pending boundary.** Some mutations stall on an interactive grant instead of executing — `devin_shared_file_manage` `subscribe`/`delete` returned `Permission requested... This action has NOT happened yet`. Briefs must tell workers to record a pending grant and continue, never block on it: from the drain side a stalled worker looks like a suspended session, not a completed wait.
 
-**Reply:** the briefs handed off, the session ids matched to nonces, each worker's verdict with evidence, and any suspensions or gaps.
+#### Free-fleet orchestration
+
+One driver runs many missions through the workers above: the loop below is the controller, git is the checkpoint, and live session status plus PR state is the truth. Ops state lives on an orphan branch `fleet` (name configurable) in the working repo — created at use time, never merged, quarantined from the product tree. A driver that lost the branch could rebuild it from `list`/`status` and open PRs, minus the authored briefs. The human's standing share: push mission files to `fleet` (hand-authored, or a local task that turns a backlog into missions), read `fleet.md`, click merge.
+
+Layout, created on first use:
+
+```text
+branch `fleet` (orphan):
+  DRIVER                  # single-writer lease: lane, session_id, claimed_at, heartbeat
+  fleet.md                # roster + mission table, rewritten each cycle
+  missions/queue/<id>.md  # authored briefs, unassigned or in-flight
+  missions/done/<id>.md   # terminal — git mv is the transition
+```
+
+A mission file's frontmatter carries authoring-time facts only — no status field, because state is derived each cycle from directory + live status + PR state and nothing can go stale:
+
+```text
+---
+id: m017-validate-lane-docs
+nonce: m017-f3a2                        # unique per mission; echoed in RESULT
+repo: Till3005/devin-pstack
+requires: [m012]                        # hard ordering: deps in done/ or merged
+conflicts: ["skills/poteto-mode/**"]    # advisory only — biases assignment, never blocks
+max_rounds: 2                           # review-fix cap before failed
+type: task | review                     # review adds target_pr: <url>
+---
+<brief body — the contract above, under the 4000-char cap>
+```
+
+The worker's RESULT block gains lines so harvest is exact-match, not heuristic:
+
+```text
+RESULT: PASS|ISSUES|BLOCKED    # reviews: MERGE-READY | FIX: <findings> | REJECT
+NONCE: m017-f3a2
+PR: <url>
+BRANCH: <name>
+```
+
+Derived lifecycle: `queued` (in `missions/queue/`, `requires` met) → `assigned` (fleet.md row stamped, brief sent) → `running` → `delivered` (settled with a matching-NONCE RESULT) → `reviewing`/`fixing` → `done`. `stalled` earns one nudge; `orphaned` requeues.
+
+Driver cycle — every step derives from current state, so a rerun after a crash converges:
+
+1. `git pull` the ops branch; read `DRIVER`. A foreign heartbeat younger than two cycle intervals → stand down this cycle. Stale or absent → write your own claim and drive. Two drivers' worst case is a duplicate brief send — harmless, since a re-sent brief re-wakes a parked worker into the same task.
+2. Refresh each rostered session (`status`). Dead (404/archived/unresolvable) → roster dead; its mission requeues with a continuation brief ("prior worker died; continue branch `<b>`; PR `<url>` if opened") — branch and PR come from live reads.
+3. Harvest settled workers (`drain`; `messages` for one already parked): match `NONCE:` to a mission; `git mv` terminal missions to `done/`. Settled without a RESULT → one "reply RESULT:" nudge; a second stall fails the mission and frees the slot.
+4. Assign: idle worker × eligible queued mission. Stamp the fleet.md row and push, then `send` the brief — mark-then-send means a crash between the two re-derives, and a duplicate send is harmless. `conflicts:` overlap with in-flight work biases the pick, never blocks it.
+5. Review: delivered PRs get a `type: review` mission on a different worker; `FIX:` returns to the implementer (its checkout and PR are costly to move), `round` capped by `max_rounds`. Fleet under two sessions or all busy → a local `run_subagent` reviews the fetched branch.
+6. Checkpoint: rewrite `fleet.md`, refresh the `DRIVER` heartbeat, push.
+7. Wait, repeat — an interactive run, or a `scripts/local_schedule.py` tick (arming UNPROVEN on this install).
+
+Adoption binds each worker slot once: the human pastes `WORKER fleetboot-<date>: reply exactly "READY"`, then the driver's adopt step — a `status` GET, the `free-for-teams` mode gate, a roster write — registers it. Only rostered sessions ever receive briefs; a dead slot re-binds with the same two gestures.
+
+Workers never touch the ops branch: briefs fence them off `fleet`, off merges, and onto a per-mission branch prefix. Review runs cheapest-first — the Devin Review bot fires on every PR (every brief carries "respond to Devin Review comments"), then the different-worker review mission ("break this change; prove each finding with a run; no findings is a valid result" — same model, a second context not a second mind), then the local fallback, and the human merge last: the quality boundary, never automated. The reviewer's real job beyond findings is test-merging against fresh `origin/main`, since `conflicts:` no longer serializes anything.
+
+Conductor lane — UNPROVEN, gated on an interact probe: a rostered worker promoted by `send` ("you are the conductor; ops state is on branch `fleet`; drive the roster") runs the same cycle over `devin_session_interact`. Whether `message` wakes a parked sibling, whether it re-gates on free mode, whether a worker's `git_*` writes reach the orphan branch, and whether the poll loop survives a long unattended run are all unverified — until proven, roster discipline is the only cloud-lane guard and the local driver is the whole design. Rotation is the designed answer to conductor context exhaustion: the conductor brief's final act sends the conductor brief to a rostered sibling, which writes a fresh `DRIVER` claim; the stale heartbeat stands the old conductor down. `extend_context` may stretch the interval — UNPROVEN.
+
+Capacity is honest: 25–40 minutes per shipped mission (one implement+test+PR mission measured at 15, plus harvest latency, review, a fix round) — ~6–8 missions/hour on four workers, ~4–6 with a slot spent conducting. The shipped cap is human merge attention; surplus piles up as merge-ready PRs, not blockage.
+
+**Reply:** the briefs handed off, the session ids matched to nonces, each worker's verdict with evidence, and any suspensions or gaps — for a fleet run, the `fleet` branch and its `fleet.md` dashboard are the report.
