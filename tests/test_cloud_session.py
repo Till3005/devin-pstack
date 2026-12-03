@@ -273,6 +273,22 @@ class SessionActiveTest(unittest.TestCase):
             {'status': 'mystery', 'status_detail': 'mystery'}))
 
 
+class SessionWaitingForUserTest(unittest.TestCase):
+    def test_waiting_detail_under_running(self):
+        self.assertTrue(cloud_session.session_waiting_for_user(
+            {'status': 'running', 'status_detail': 'waiting_for_user'}))
+
+    def test_waiting_as_top_level_status(self):
+        self.assertTrue(cloud_session.session_waiting_for_user(
+            {'status': 'waiting_for_user', 'status_detail': ''}))
+
+    def test_working_and_suspended_are_not_waiting(self):
+        self.assertFalse(cloud_session.session_waiting_for_user(
+            {'status': 'running', 'status_detail': 'working'}))
+        self.assertFalse(cloud_session.session_waiting_for_user(
+            {'status': 'suspended', 'status_detail': 'inactivity'}))
+
+
 class FinalAssistantMessagesTest(unittest.TestCase):
     def items(self, *sources):
         return [{'source': source, 'event_id': f'e{i}'} for i, source in enumerate(sources)]
@@ -372,6 +388,58 @@ class DrainTest(unittest.TestCase):
         result = json.loads(out)
         self.assertFalse(result['timed_out'])
         self.assertEqual(result['final_messages'], [])
+
+    def test_drain_settles_when_waiting_for_user_after_devin_has_spoken(self):
+        self.urlopen.side_effect = [
+            self.status_page('running', 'waiting_for_user'),
+            self.messages_page('user', 'devin'),
+            self.messages_page('user', 'devin'),
+        ]
+        code, out = run(self.argv('drain', 's9'))
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertFalse(result['timed_out'])
+        self.assertEqual(result['polls'], 1)
+        self.assertEqual(result['status'], 'running')
+        self.assertEqual([m['message'] for m in result['final_messages']], ['msg 1'])
+        self.sleep.assert_not_called()
+
+    def test_drain_settles_when_status_field_is_waiting_for_user(self):
+        self.urlopen.side_effect = [
+            self.status_page('waiting_for_user', ''),
+            self.messages_page('user', 'devin'),
+            self.messages_page('user', 'devin'),
+        ]
+        code, out = run(self.argv('drain', 's9'))
+        result = json.loads(out)
+        self.assertFalse(result['timed_out'])
+        self.assertEqual(result['polls'], 1)
+
+    def test_drain_keeps_polling_when_waiting_for_user_before_devin_speaks(self):
+        self.urlopen.side_effect = [
+            self.status_page('running', 'waiting_for_user'),
+            self.messages_page('user'),
+            self.status_page('running', 'working'),
+            self.status_page('suspended', 'inactivity'),
+            self.messages_page('user', 'devin'),
+        ]
+        code, out = run(self.argv('drain', 's9', '--interval', '5'))
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertFalse(result['timed_out'])
+        self.assertEqual(result['polls'], 3)
+        self.assertEqual(self.sleep.call_count, 2)
+
+    def test_drain_still_waits_while_working_with_devin_messages(self):
+        self.urlopen.side_effect = [
+            self.status_page('running', 'working'),
+            self.status_page('suspended', 'inactivity'),
+            self.messages_page('user', 'devin'),
+        ]
+        code, out = run(self.argv('drain', 's9', '--interval', '5'))
+        result = json.loads(out)
+        self.assertEqual(result['polls'], 2)
+        self.assertEqual([m['message'] for m in result['final_messages']], ['msg 1'])
 
     def test_drain_pages_the_transcript_to_its_tail(self):
         self.urlopen.side_effect = [

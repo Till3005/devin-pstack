@@ -42,6 +42,11 @@ SESSION_FIELDS = (
 # reported verbatim, so a terminal value this build predates never hangs it.
 ACTIVE_STATUSES = frozenset({'running', 'pending', 'queued', 'provisioning', 'resuming'})
 ACTIVE_STATUS_DETAILS = frozenset({'working'})
+# Free sessions are the exception: a finished worker parks in 'running' +
+# status_detail 'waiting_for_user' indefinitely instead of exiting — it is
+# done, but still reads as active. Drain treats waiting_for_user as settled
+# once a devin-source message exists in the transcript.
+WAITING_FOR_USER = 'waiting_for_user'
 
 
 class ConfigError(Exception):
@@ -207,6 +212,14 @@ def session_active(summary: dict) -> bool:
     return str(summary.get('status')) in ACTIVE_STATUSES
 
 
+def session_waiting_for_user(summary: dict) -> bool:
+    """True when the session is parked on user input. The live API reports
+    this as status_detail 'waiting_for_user' under status 'running'; the
+    status field is checked too so the signal resolves wherever it lands."""
+    return WAITING_FOR_USER in (str(summary.get('status')),
+                                str(summary.get('status_detail')))
+
+
 def final_assistant_messages(items: list) -> list:
     """The session's last assistant output: the contiguous run of
     devin-sourced events containing the final one. The result contract for
@@ -234,7 +247,17 @@ def drain(auth: dict[str, str], args: argparse.Namespace) -> dict:
     while True:
         summary = session_summary(api_request(auth, 'GET', resource))
         polls += 1
-        if not session_active(summary):
+        if session_waiting_for_user(summary):
+            # A parked worker writes nothing more until the user replies,
+            # so once it has spoken the transcript is final. Before the
+            # first devin message it may just be starting — keep polling
+            # and let the timeout stay the fallback.
+            probe, _, _ = paged_items(auth, resource + '/messages',
+                                      args.max_messages)
+            if any(item.get('source') == 'devin' for item in probe):
+                timed_out = False
+                break
+        elif not session_active(summary):
             timed_out = False
             break
         remaining = deadline - time.monotonic()
