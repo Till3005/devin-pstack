@@ -1,0 +1,201 @@
+import io
+import json
+import sys
+import tempfile
+import unittest
+import urllib.error
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+
+import cloud_session
+
+TOKEN = 'TEST-SECRET-TOKEN'
+ORG = 'org-test123'
+
+
+def write_auth(tmp: str) -> tuple[str, str]:
+    credentials = Path(tmp) / 'credentials.toml'
+    credentials.write_text(f'windsurf_api_key = "{TOKEN}"\ndevin_api_url = "https://api.devin.ai"\n')
+    config = Path(tmp) / 'config.json'
+    config.write_text(json.dumps({'devin': {'org_id': ORG}}))
+    return str(credentials), str(config)
+
+
+def fake_response(payload) -> mock.MagicMock:
+    response = mock.MagicMock()
+    response.read.return_value = json.dumps(payload).encode()
+    response.__enter__.return_value = response
+    return response
+
+
+def run(argv: list[str]) -> tuple[int, str]:
+    out = io.StringIO()
+    with redirect_stdout(out):
+        code = cloud_session.main(argv)
+    return code, out.getvalue()
+
+
+class ArgParsingTest(unittest.TestCase):
+    def parse(self, argv):
+        return cloud_session.build_parser().parse_args(argv)
+
+    def test_create_requires_prompt(self):
+        with self.assertRaises(SystemExit):
+            self.parse(['create'])
+
+    def test_create_prompt_and_file_are_exclusive(self):
+        with self.assertRaises(SystemExit):
+            self.parse(['create', '--prompt', 'x', '--prompt-file', 'f'])
+
+    def test_create_defaults_to_lite(self):
+        args = self.parse(['create', '--prompt', 'do a thing'])
+        self.assertEqual(args.mode, 'lite')
+        self.assertEqual(args.command, 'create')
+
+    def test_status_takes_session_id(self):
+        args = self.parse(['status', 'abc123'])
+        self.assertEqual(args.session_id, 'abc123')
+
+    def test_list_limit_default(self):
+        self.assertEqual(self.parse(['list']).limit, 10)
+
+
+class AuthParsingTest(unittest.TestCase):
+    def test_load_credentials_reads_token(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'credentials.toml'
+            path.write_text(f'windsurf_api_key = "{TOKEN}"\n')
+            self.assertEqual(cloud_session.load_credentials(path)['windsurf_api_key'], TOKEN)
+
+    def test_load_credentials_missing_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'credentials.toml'
+            path.write_text('api_server_url = "https://server.codeium.com"\n')
+            with self.assertRaises(cloud_session.ConfigError):
+                cloud_session.load_credentials(path)
+
+    def test_load_credentials_missing_file(self):
+        with self.assertRaises(cloud_session.ConfigError):
+            cloud_session.load_credentials(Path('/nonexistent/credentials.toml'))
+
+    def test_load_org_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'config.json'
+            path.write_text(json.dumps({'devin': {'org_id': ORG}}))
+            self.assertEqual(cloud_session.load_org_id(path), ORG)
+
+    def test_load_org_id_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'config.json'
+            path.write_text(json.dumps({'devin': {}}))
+            with self.assertRaises(cloud_session.ConfigError):
+                cloud_session.load_org_id(path)
+
+
+class RequestConstructionTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.credentials, self.config = write_auth(self.tmp.name)
+        self.urlopen = mock.patch('urllib.request.urlopen').start()
+        self.addCleanup(mock.patch.stopall)
+        self.addCleanup(self.tmp.cleanup)
+
+    def argv(self, *rest):
+        return ['--credentials', self.credentials, '--config', self.config, *rest]
+
+    def request(self) -> urllib.request.Request:
+        return self.urlopen.call_args[0][0]
+
+    def test_create_posts_mode_and_prompt(self):
+        self.urlopen.return_value = fake_response({
+            'session_id': 's1', 'url': 'https://app.devin.ai/sessions/s1',
+            'devin_mode': 'lite', 'status': 'running', 'acus_consumed': 0.0,
+        })
+        code, out = run(self.argv('create', '--prompt', 'ship it'))
+        self.assertEqual(code, 0)
+        request = self.request()
+        self.assertTrue(request.full_url.endswith(f'/v3/organizations/{ORG}/sessions'))
+        self.assertEqual(request.method, 'POST')
+        self.assertEqual(request.get_header('Authorization'), f'Bearer {TOKEN}')
+        self.assertEqual(json.loads(request.data), {'prompt': 'ship it', 'devin_mode': 'lite'})
+        result = json.loads(out)
+        self.assertEqual(result['session_id'], 's1')
+        self.assertEqual(result['url'], 'https://app.devin.ai/sessions/s1')
+        self.assertNotIn(TOKEN, out)
+
+    def test_create_reads_prompt_file(self):
+        prompt_file = Path(self.tmp.name) / 'prompt.md'
+        prompt_file.write_text('from a file')
+        self.urlopen.return_value = fake_response({'session_id': 's2'})
+        code, _ = run(self.argv('create', '--prompt-file', str(prompt_file), '--mode', 'ultra'))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(self.request().data), {'prompt': 'from a file', 'devin_mode': 'ultra'})
+
+    def test_create_rejects_empty_prompt(self):
+        code, out = run(self.argv('create', '--prompt', '   '))
+        self.assertEqual(code, 2)
+        self.assertIn('error', json.loads(out))
+
+    def test_status_gets_session(self):
+        self.urlopen.return_value = fake_response({
+            'session_id': 's9', 'devin_mode': 'lite', 'status': 'running',
+            'acus_consumed': 0.0, 'unrelated_blob': 'kept out',
+        })
+        code, out = run(self.argv('status', 's9'))
+        self.assertEqual(code, 0)
+        request = self.request()
+        self.assertEqual(request.method, 'GET')
+        self.assertTrue(request.full_url.endswith(f'/v3/organizations/{ORG}/sessions/s9'))
+        result = json.loads(out)
+        self.assertEqual(result['devin_mode'], 'lite')
+        self.assertEqual(result['acus_consumed'], 0.0)
+        self.assertNotIn('unrelated_blob', result)
+
+    def test_messages_summarizes_items(self):
+        self.urlopen.return_value = fake_response({
+            'items': [{'event_id': 'e1', 'created_at': 1, 'source': 'user', 'message': 'x' * 500}],
+            'has_next_page': True,
+        })
+        code, out = run(self.argv('messages', 's9', '--limit', '5', '--max-chars', '10'))
+        self.assertEqual(code, 0)
+        request = self.request()
+        self.assertTrue(request.full_url.endswith('/sessions/s9/messages?limit=5'))
+        result = json.loads(out)
+        self.assertEqual(result['messages'][0]['event_id'], 'e1')
+        self.assertTrue(result['messages'][0]['truncated'])
+        self.assertTrue(result['has_next_page'])
+
+    def test_list_reads_items(self):
+        self.urlopen.return_value = fake_response({
+            'items': [{'session_id': 'a', 'devin_mode': 'lite', 'acus_consumed': 0.0}],
+            'total': 1,
+        })
+        code, out = run(self.argv('list', '--limit', '3'))
+        self.assertEqual(code, 0)
+        self.assertTrue(self.request().full_url.endswith('/sessions?limit=3'))
+        result = json.loads(out)
+        self.assertEqual(result['sessions'][0]['session_id'], 'a')
+        self.assertEqual(result['total'], 1)
+
+    def test_http_error_returns_2_and_never_leaks_token(self):
+        self.urlopen.side_effect = urllib.error.HTTPError(
+            'https://api.devin.ai', 429, 'Too Many Requests', {},
+            io.BytesIO(f'server saw {TOKEN}'.encode()),
+        )
+        code, out = run(self.argv('status', 's9'))
+        self.assertEqual(code, 2)
+        self.assertIn('HTTP 429', out)
+        self.assertNotIn(TOKEN, out)
+
+    def test_missing_credentials_returns_2(self):
+        code, out = run(['--credentials', '/nonexistent/creds.toml', '--config', self.config,
+                         'status', 's9'])
+        self.assertEqual(code, 2)
+        self.assertIn('error', json.loads(out))
+
+
+if __name__ == '__main__':
+    unittest.main()

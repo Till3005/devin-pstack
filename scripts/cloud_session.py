@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Thin control-plane client for the Devin v3 sessions API.
+
+`devin --cloud -p --model X` silently ignores --model: sessions created that
+way read back devin_mode 'fusion'. The real lever is this API, which takes an
+explicit devin_mode in the create body. Cloud sessions run server-side, so a
+session created here keeps running after the local CLI relay exits.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+DEFAULT_API_BASE = 'https://api.devin.ai'
+CREDENTIALS = Path.home() / '.local/share/devin/credentials.toml'
+CONFIG = Path.home() / '.config/devin/config.json'
+# lite measured acus_consumed 0.0 (free) and the CLI gives cloud sessions no
+# way to choose a mode, so an explicit free default beats a silent fusion one.
+DEFAULT_MODE = 'lite'
+SESSION_FIELDS = (
+    'session_id', 'title', 'url', 'devin_mode', 'selected_devin_mode', 'status',
+    'status_detail', 'acus_consumed', 'created_at', 'updated_at',
+    'parent_session_id', 'child_session_ids', 'pull_requests',
+)
+
+
+class ConfigError(Exception):
+    """Local credentials or config needed for the v3 API are absent."""
+
+
+class ApiError(Exception):
+    """The v3 API was unreachable or returned a non-2xx response."""
+
+
+def load_credentials(path: Path) -> dict[str, str]:
+    try:
+        text = path.read_text()
+    except OSError as exc:
+        raise ConfigError(f'credentials file unreadable: {path} ({exc})')
+    values = {}
+    for line in text.splitlines():
+        match = re.match(r'\s*([A-Za-z_.]+)\s*=\s*"(.*)"\s*$', line)
+        if match:
+            values[match.group(1)] = match.group(2)
+    if not values.get('windsurf_api_key'):
+        raise ConfigError(f'api token missing: {path} has no windsurf_api_key line')
+    return values
+
+
+def load_org_id(path: Path) -> str:
+    try:
+        data = json.loads(path.read_text())
+    except OSError as exc:
+        raise ConfigError(f'config file unreadable: {path} ({exc})')
+    except json.JSONDecodeError as exc:
+        raise ConfigError(f'config file is not JSON: {path} ({exc})')
+    org = (data.get('devin') or {}).get('org_id')
+    if not org:
+        raise ConfigError(f'org id missing: {path} has no devin.org_id')
+    return str(org)
+
+
+def resolve_auth(credentials_path: Path = CREDENTIALS, config_path: Path = CONFIG) -> dict[str, str]:
+    creds = load_credentials(credentials_path)
+    return {
+        'token': creds['windsurf_api_key'],
+        'base_url': creds.get('devin_api_url') or DEFAULT_API_BASE,
+        'org_id': load_org_id(config_path),
+    }
+
+
+def api_request(auth: dict[str, str], method: str, resource: str, body: dict | None = None) -> Any:
+    url = auth['base_url'].rstrip('/') + resource
+    payload = json.dumps(body).encode() if body is not None else None
+    request = urllib.request.Request(url, data=payload, method=method)
+    request.add_header('Authorization', 'Bearer ' + auth['token'])
+    request.add_header('Accept', 'application/json')
+    if payload is not None:
+        request.add_header('Content-Type', 'application/json')
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.loads(response.read().decode())
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode(errors='replace')[:500].replace(auth['token'], '[redacted]')
+        raise ApiError(f'{method} {resource} failed: HTTP {exc.code} {detail}'.rstrip())
+    except urllib.error.URLError as exc:
+        raise ApiError(f'{method} {resource} failed: {exc.reason}')
+
+
+def session_summary(data: dict) -> dict:
+    return {key: data[key] for key in SESSION_FIELDS if key in data}
+
+
+def message_summary(item: dict, max_chars: int) -> dict:
+    text = item.get('message')
+    if not isinstance(text, str):
+        text = json.dumps(text, sort_keys=True)
+    return {
+        'event_id': item.get('event_id'),
+        'created_at': item.get('created_at'),
+        'source': item.get('source'),
+        'message': text[:max_chars],
+        'truncated': len(text) > max_chars,
+    }
+
+
+def create(auth: dict[str, str], args: argparse.Namespace) -> dict:
+    prompt = args.prompt if args.prompt is not None else Path(args.prompt_file).read_text()
+    if not prompt.strip():
+        raise ConfigError('prompt is empty')
+    body = {'prompt': prompt, 'devin_mode': args.mode}
+    if args.title:
+        body['title'] = args.title
+    data = api_request(auth, 'POST', f"/v3/organizations/{auth['org_id']}/sessions", body)
+    result = session_summary(data)
+    result.setdefault('devin_mode', args.mode)
+    return result
+
+
+def status(auth: dict[str, str], args: argparse.Namespace) -> dict:
+    data = api_request(auth, 'GET', f"/v3/organizations/{auth['org_id']}/sessions/{args.session_id}")
+    return session_summary(data)
+
+
+def messages(auth: dict[str, str], args: argparse.Namespace) -> dict:
+    data = api_request(auth, 'GET', f"/v3/organizations/{auth['org_id']}/sessions/{args.session_id}/messages?limit={args.limit}")
+    items = data.get('items') if isinstance(data, dict) else data
+    return {
+        'session_id': args.session_id,
+        'has_next_page': data.get('has_next_page') if isinstance(data, dict) else None,
+        'messages': [message_summary(item, args.max_chars) for item in (items or [])],
+    }
+
+
+def list_sessions(auth: dict[str, str], args: argparse.Namespace) -> dict:
+    data = api_request(auth, 'GET', f"/v3/organizations/{auth['org_id']}/sessions?limit={args.limit}")
+    items = data.get('items') if isinstance(data, dict) else data
+    return {
+        'total': data.get('total') if isinstance(data, dict) else None,
+        'sessions': [session_summary(item) for item in (items or [])],
+    }
+
+
+def emit(data: dict) -> None:
+    print(json.dumps(data, indent=2, sort_keys=True))
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--credentials', default=str(CREDENTIALS), help=argparse.SUPPRESS)
+    parser.add_argument('--config', default=str(CONFIG), help=argparse.SUPPRESS)
+    sub = parser.add_subparsers(dest='command', required=True)
+
+    create_p = sub.add_parser('create')
+    prompt = create_p.add_mutually_exclusive_group(required=True)
+    prompt.add_argument('--prompt')
+    prompt.add_argument('--prompt-file')
+    create_p.add_argument('--mode', default=DEFAULT_MODE,
+                         help='devin_mode for the session; default lite (measured acus_consumed 0.0)')
+    create_p.add_argument('--title')
+
+    status_p = sub.add_parser('status')
+    status_p.add_argument('session_id')
+
+    messages_p = sub.add_parser('messages')
+    messages_p.add_argument('session_id')
+    messages_p.add_argument('--limit', type=int, default=20)
+    messages_p.add_argument('--max-chars', type=int, default=300)
+
+    list_p = sub.add_parser('list')
+    list_p.add_argument('--limit', type=int, default=10)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    handlers = {'create': create, 'status': status, 'messages': messages, 'list': list_sessions}
+    try:
+        auth = resolve_auth(Path(args.credentials), Path(args.config))
+        emit(handlers[args.command](auth, args))
+        return 0
+    except (ConfigError, ApiError, OSError) as exc:
+        emit({'error': str(exc)})
+        return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main())

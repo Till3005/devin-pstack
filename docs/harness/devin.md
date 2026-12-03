@@ -14,7 +14,19 @@ The cloud-lane tool names referenced by skills (`devin_session_create`, `devin_s
 | `local-full` | Devin Desktop or CLI locally | Everything runs locally: fan-out, durability, PR loops, isolation, automations, recall. No cloud dependency. |
 | `blocked` | Any surface | Physical impossibility or a cloud-resident resource. The skill stops before side effects and names the unlock. |
 
-There is no lane that proxies cloud control from a local session. Local sessions never depend on cloud access.
+There is no lane that proxies cloud control from a local session. Local sessions never depend on cloud access. The v3 sessions API below is an opt-in control plane a local session can call explicitly; it does not change which lane owns the work.
+
+## Cloud control plane (v3 API)
+
+Measured facts, verified 2026-12-03 against the live API:
+
+- `devin --cloud -p --model X` silently ignores `--model`: a session created that way reads back `devin_mode: fusion`. The CLI offers no mode control for cloud sessions.
+- The real control plane is `POST https://api.devin.ai/v3/organizations/{org_id}/sessions` with a JSON body `{"prompt": ..., "devin_mode": "lite"}`. Auth is the personal token on the `windsurf_api_key` line of `~/.local/share/devin/credentials.toml` (Bearer); the org id is `devin.org_id` in `~/.config/devin/config.json`.
+- `lite` measured `acus_consumed: 0.0` — free. `create` defaults to it: an explicit free mode beats a silently paid fusion session.
+- Read endpoints: `GET /v3/organizations/{org}/sessions?limit=N` (list, under `items`), `GET .../sessions/{id}` (detail: `devin_mode`, `status`, `acus_consumed`, parent/child ids), `GET .../sessions/{id}/messages?limit=N` (transcript events, under `items`).
+- Cloud sessions run server-side. Killing the local CLI relay does not stop them; an idle session suspends rather than dies.
+
+`scripts/cloud_session.py` wraps this plane — `create --prompt|--prompt-file [--mode lite] [--title]`, `status <id>`, `messages <id>`, `list`. It is the local lane's lever for creating or inspecting a cloud session. A session spawned through it is fire-and-poll: no `notify_on_response`, no `run_workflow`, so drain it by polling `status`/`messages`. Never print the token; the script never does.
 
 ## Install
 
