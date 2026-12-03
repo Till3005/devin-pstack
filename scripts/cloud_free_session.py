@@ -21,7 +21,12 @@ on the created session is the authoritative check.
 Safety: a wrong-model session burns real plan quota, so the script refuses
 to send the prompt unless it observed `✓ Capability set to <requested>`
 with no `Could not change` error afterwards. Free capabilities only —
-paid modes are rejected up front.
+paid modes are rejected up front, and only SWE-2.x entries count as free.
+
+Approval contract: free-mode sessions consume concurrent slots (Pro 2,
+Max 4) but zero quota. Even so, the agent invoking this script must have
+explicit user approval and a user-chosen --model first — the script
+enforces the flag, it cannot verify the approval.
 """
 from __future__ import annotations
 
@@ -40,6 +45,8 @@ from pathlib import Path
 
 # Verified against devin 3000.16.11 (2026-12). `/model` accepts a full
 # display name verbatim; anything else prints `✗ Unknown capability`.
+# Only SWE-2.x entries are free-mode: the picker's Gemini 4 Neon entry is
+# not an SWE-2.x free capability and is rejected like the paid modes.
 FREE_CAPABILITIES = (
     'SWE-2.1 Low (Preview)',
     'SWE-2.1 Medium (Preview)',
@@ -57,14 +64,12 @@ FREE_CAPABILITIES = (
     'SWE-2 Flash Medium (Ultrafast)',
     'SWE-2 Flash High (Ultrafast)',
     'SWE-2 Flash Max (Ultrafast)',
-    'Gemini 4 Neon (Preview)',
 )
 
 # Bare names map to the effort level the interactive picker preselects.
 MODEL_ALIASES = {
     'swe-2.1': 'SWE-2.1 Low (Preview)',
     'swe-2 flash': 'SWE-2 Flash Medium (Preview)',
-    'gemini 4 neon': 'Gemini 4 Neon (Preview)',
 }
 
 # Cursor order of the interactive picker, used only as a fallback for CLIs
@@ -161,8 +166,9 @@ def resolve_capability(requested: str) -> str:
     if alias:
         return alias
     raise UsageError(
-        f"model {requested!r} is not a free capability; "
-        f'pass a bare name ({", ".join(sorted(MODEL_ALIASES))}) or a full name like '
+        f"model {requested!r} is not a free-mode capability — only SWE-2.x "
+        f'sessions are free-mode; pass a bare name '
+        f'({", ".join(sorted(MODEL_ALIASES))}) or a full name like '
         f'{FREE_CAPABILITIES[0]!r}'
     )
 
@@ -413,10 +419,14 @@ def build_parser() -> argparse.ArgumentParser:
     prompt = run_p.add_mutually_exclusive_group()
     prompt.add_argument('--prompt')
     prompt.add_argument('--prompt-file')
-    run_p.add_argument('--model', default='SWE-2 Flash',
-                     help="free capability: bare name ('SWE-2 Flash', 'SWE-2.1', "
-                          "'Gemini 4 Neon') or a full name like "
-                          "'SWE-2 Flash Medium (Preview)'")
+    run_p.add_argument('--model', required=True,
+                     help="free-mode capability — required, no default: the user "
+                          "must choose the model. Only SWE-2.x sessions are "
+                          "free-mode: bare name ('SWE-2 Flash', 'SWE-2.1') or a "
+                          "full name like 'SWE-2 Flash Medium (Preview)'. "
+                          'Free mode consumes concurrent slots (Pro 2 / Max 4) '
+                          'but zero quota; the invoking agent must still have '
+                          'explicit user approval — this script cannot check that')
     run_p.add_argument('--timeout', type=float, default=DEFAULT_TIMEOUT,
                        help='overall cap in seconds for the turn to complete')
     run_p.add_argument('--quiet-secs', type=float, default=DEFAULT_QUIET_SECS,

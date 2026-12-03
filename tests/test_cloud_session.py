@@ -50,9 +50,15 @@ class ArgParsingTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.parse(['create', '--prompt', 'x', '--prompt-file', 'f'])
 
-    def test_create_defaults_to_lite(self):
-        args = self.parse(['create', '--prompt', 'do a thing'])
+    def test_create_requires_mode(self):
+        with self.assertRaises(SystemExit):
+            self.parse(['create', '--prompt', 'do a thing', '--confirm-paid'])
+
+    def test_create_parses_mode_and_confirm(self):
+        args = self.parse(['create', '--prompt', 'do a thing', '--mode', 'lite',
+                           '--confirm-paid'])
         self.assertEqual(args.mode, 'lite')
+        self.assertTrue(args.confirm_paid)
         self.assertEqual(args.command, 'create')
 
     def test_status_takes_session_id(self):
@@ -114,7 +120,8 @@ class RequestConstructionTest(unittest.TestCase):
             'session_id': 's1', 'url': 'https://app.devin.ai/sessions/s1',
             'devin_mode': 'lite', 'status': 'running', 'acus_consumed': 0.0,
         })
-        code, out = run(self.argv('create', '--prompt', 'ship it'))
+        code, out = run(self.argv('create', '--prompt', 'ship it', '--mode', 'lite',
+                                  '--confirm-paid'))
         self.assertEqual(code, 0)
         request = self.request()
         self.assertTrue(request.full_url.endswith(f'/v3/organizations/{ORG}/sessions'))
@@ -130,14 +137,25 @@ class RequestConstructionTest(unittest.TestCase):
         prompt_file = Path(self.tmp.name) / 'prompt.md'
         prompt_file.write_text('from a file')
         self.urlopen.return_value = fake_response({'session_id': 's2'})
-        code, _ = run(self.argv('create', '--prompt-file', str(prompt_file), '--mode', 'ultra'))
+        code, _ = run(self.argv('create', '--prompt-file', str(prompt_file),
+                                '--mode', 'ultra', '--confirm-paid'))
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(self.request().data), {'prompt': 'from a file', 'devin_mode': 'ultra'})
 
     def test_create_rejects_empty_prompt(self):
-        code, out = run(self.argv('create', '--prompt', '   '))
+        code, out = run(self.argv('create', '--prompt', '   ', '--mode', 'lite',
+                                  '--confirm-paid'))
         self.assertEqual(code, 2)
         self.assertIn('error', json.loads(out))
+
+    def test_create_without_confirm_paid_refuses_before_any_request(self):
+        code, out = run(self.argv('create', '--prompt', 'ship it', '--mode', 'lite'))
+        self.assertEqual(code, 2)
+        result = json.loads(out)
+        self.assertIn('plan quota', result['error'])
+        self.assertIn("'lite'", result['error'])
+        self.assertIn('--confirm-paid', result['error'])
+        self.urlopen.assert_not_called()
 
     def test_status_gets_session(self):
         self.urlopen.return_value = fake_response({

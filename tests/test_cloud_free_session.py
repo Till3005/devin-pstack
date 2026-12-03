@@ -48,9 +48,15 @@ class ResolveCapabilityTest(unittest.TestCase):
                          'SWE-2 Flash Max (Ultrafast)')
 
     def test_paid_and_unknown_names_rejected(self):
-        for bad in ('fusion', 'Ultra', 'lite', 'swe-2-1', 'swe-2-medium', 'Gemini'):
+        for bad in ('fusion', 'Ultra', 'lite', 'swe-2-1', 'swe-2-medium', 'Gemini',
+                    'Gemini 4 Neon', 'Gemini 4 Neon (Preview)', 'gemini 4 neon'):
             with self.assertRaises(cfs.UsageError, msg=bad):
                 cfs.resolve_capability(bad)
+
+    def test_rejection_names_why(self):
+        with self.assertRaises(cfs.UsageError) as ctx:
+            cfs.resolve_capability('Gemini 4 Neon (Preview)')
+        self.assertIn('SWE-2.x', str(ctx.exception))
 
 
 class PickerTest(unittest.TestCase):
@@ -175,8 +181,14 @@ class ArgParsingTest(unittest.TestCase):
     def parse(self, argv):
         return cfs.build_parser().parse_args(argv)
 
-    def test_defaults(self):
-        args = self.parse(['run', '--prompt', 'hi'])
+    def test_model_is_required(self):
+        with self.assertRaises(SystemExit):
+            self.parse(['run', '--prompt', 'hi'])
+        with self.assertRaises(SystemExit):
+            self.parse(['run', '--dry-run'])
+
+    def test_explicit_model_parses(self):
+        args = self.parse(['run', '--prompt', 'hi', '--model', 'SWE-2 Flash'])
         self.assertEqual(args.model, 'SWE-2 Flash')
         self.assertFalse(args.dry_run)
         self.assertEqual(args.timeout, cfs.DEFAULT_TIMEOUT)
@@ -193,21 +205,28 @@ class ArgParsingTest(unittest.TestCase):
 class MainGuardTest(unittest.TestCase):
     """These must return before spawn_repl, or the test would hang on a pty."""
 
+    def test_missing_model_fails_fast(self):
+        with self.assertRaises(SystemExit):
+            cfs.main(['run', '--prompt', 'x'])
+
     def test_missing_prompt_fails_fast(self):
-        self.assertEqual(cfs.main(['run']), cfs.EXIT_USAGE)
+        self.assertEqual(cfs.main(['run', '--model', 'SWE-2 Flash']), cfs.EXIT_USAGE)
 
     def test_blank_prompt_fails_fast(self):
-        self.assertEqual(cfs.main(['run', '--prompt', '   ']), cfs.EXIT_USAGE)
+        self.assertEqual(cfs.main(['run', '--model', 'SWE-2 Flash', '--prompt', '   ']),
+                         cfs.EXIT_USAGE)
 
     def test_slash_prompt_fails_fast(self):
-        self.assertEqual(cfs.main(['run', '--prompt', '/help']), cfs.EXIT_USAGE)
+        self.assertEqual(cfs.main(['run', '--model', 'SWE-2 Flash', '--prompt', '/help']),
+                         cfs.EXIT_USAGE)
 
     def test_unknown_model_fails_fast(self):
         self.assertEqual(cfs.main(['run', '--prompt', 'x', '--model', 'fusion']),
                          cfs.EXIT_USAGE)
 
     def test_missing_prompt_file_fails_fast(self):
-        self.assertEqual(cfs.main(['run', '--prompt-file', '/nonexistent/p']),
+        self.assertEqual(cfs.main(['run', '--model', 'SWE-2 Flash',
+                                   '--prompt-file', '/nonexistent/p']),
                          cfs.EXIT_USAGE)
 
 

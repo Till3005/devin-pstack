@@ -21,14 +21,14 @@ from typing import Any
 DEFAULT_API_BASE = 'https://api.devin.ai'
 CREDENTIALS = Path.home() / '.local/share/devin/credentials.toml'
 CONFIG = Path.home() / '.config/devin/config.json'
-# lite is the cheapest devin_mode the v3 API accepts — still a paid mode that
-# draws real plan quota on self-serve accounts. acus_consumed is the
-# enterprise meter; it reads 0.0 on self-serve plans regardless of spend, so
-# it is not a cost signal there. The genuinely free mode (the interactive
-# picker's SWE-2.x entries) is not selectable through this API, and the CLI
-# gives cloud sessions no way to choose a mode, so an explicit cheap default
-# beats a silent fusion one.
-DEFAULT_MODE = 'lite'
+# Every devin_mode the v3 API accepts is paid — including lite, the cheapest —
+# and draws real plan quota on self-serve accounts (Pro daily+weekly, Max
+# weekly). acus_consumed is the enterprise meter; it reads 0.0 on self-serve
+# plans regardless of spend, so it is not a cost signal there. The genuinely
+# free mode (the interactive picker's SWE-2.x entries) is not selectable
+# through this API. Quota burn is the failure mode, so create has no default
+# mode and a hard gate: it refuses to run without an explicit --mode the user
+# chose and --confirm-paid attesting the user approved the spend.
 SESSION_FIELDS = (
     'session_id', 'title', 'url', 'devin_mode', 'selected_devin_mode', 'status',
     'status_detail', 'acus_consumed', 'created_at', 'updated_at',
@@ -202,13 +202,21 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument('--config', default=str(CONFIG), help=argparse.SUPPRESS)
     sub = parser.add_subparsers(dest='command', required=True)
 
-    create_p = sub.add_parser('create')
+    create_p = sub.add_parser(
+        'create',
+        help='create a PAID cloud session — every API-selectable mode draws '
+             'real plan quota; free-mode sessions are not creatable via this API')
     prompt = create_p.add_mutually_exclusive_group(required=True)
     prompt.add_argument('--prompt')
     prompt.add_argument('--prompt-file')
-    create_p.add_argument('--mode', default=DEFAULT_MODE,
-                         help='devin_mode for the session; default lite (cheapest '
-                              'API-selectable mode; still consumes plan quota)')
+    create_p.add_argument('--mode', required=True,
+                         help='devin_mode for the session — required, no default. '
+                              'The user must choose it explicitly: every mode '
+                              "draws the plan's weekly/daily quota")
+    create_p.add_argument('--confirm-paid', action='store_true',
+                         help='required in practice: attests the user explicitly '
+                              'approved spending plan quota on this session. '
+                              'create refuses to run without it')
     create_p.add_argument('--title')
 
     status_p = sub.add_parser('status')
@@ -226,6 +234,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    # Hard cost gate, checked before credentials so it fires even offline:
+    # the API can only create paid sessions, so the caller must attest the
+    # user approved the spend and chose the mode.
+    if args.command == 'create' and not args.confirm_paid:
+        emit({'error': f"cloud sessions consume real plan quota. Confirm the "
+                       f"user has explicitly approved mode '{args.mode}', then "
+                       f"re-run with --confirm-paid."})
+        return 2
     handlers = {'create': create, 'status': status, 'messages': messages, 'list': list_sessions}
     try:
         auth = resolve_auth(Path(args.credentials), Path(args.config))
