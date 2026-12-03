@@ -2,6 +2,26 @@
 
 All notable changes to this port. Since 1.0.0, versioning follows the port rather than upstream pstack; older entries retain their upstream-tracking `+devin.N` names.
 
+## [1.4.5] — the mapped release
+
+The cloud capability map goes from partial to near-exhaustive, and the
+whole survey cost zero quota: every probe ran inside one human-started
+free-for-teams session. The control plane grows a second lever —
+`send` injects follow-ups into a running session, so one human start
+now carries unlimited programmatic briefing. Drain stops burning its
+timeout on finished workers.
+
+### Added
+- `cloud_session.py send <id> <text>|--file <path> [--confirm-paid]`: injects a user-source message into an existing session over `POST .../sessions/{id}/messages` — the feed lever for human-started free sessions. Injecting creates nothing but wakes the target into working, so the paid gate rides the session's `selected_devin_mode` (one GET before the POST): `free-for-teams` passes unflagged, any other or absent mode exits 2 unless `--confirm-paid` attests approval — the create gate's philosophy. Verified live: HTTP 200, response is the session object.
+- Rounds 3–5 of the zero-quota cloud verification write-back (`docs/harness/`): the free-mode surface enumerated at 135 tools (+9/−2 vs fusion — a real file-editing family plus secret/report tools in, `view_image` and `devin_campaign_manage` out — not a strict superset); the capability-by-mode matrix proven (`testing_agent` in fusion+free and absent lite, `run_subagent` absent from every cloud surface enumerated); free sessions see the full `devin-pstack:` skill library, so zero-quota workers can execute pstack methodology; all six mutating `git_*` tools closed end to end on a disposable sandbox with verbatim schemas (hidden required `author_user_id`, inline review threads, `git_stack` create needs ≥2 PRs); `devin_session_interact` revealed as a session-internal control plane (message/sleep/terminate/archive/get_messages across sessions — orchestration without REST); `threat_search` live, review/billing/schedule/org reads verified, `describe_audio` behavioral, and a permission-pending boundary discovered on shared-file mutations. Durable harness facts recorded: the event stream caps message text at exactly 4000 chars, and `gh` is unauthenticated inside cloud sessions.
+
+### Changed
+- `cloud-free-workers` playbook and the swarm skill: a missing `RESULT:` block or a truncated report now nudges through `cloud_session.py send` instead of asking the user, and the brief template budgets reports under the 4000-char cap.
+
+### Fixed
+- `cloud_session.py drain`: a finished free session parks in `waiting_for_user` indefinitely — it waits for follow-up input rather than exiting — so drain burned the full timeout after the final message had landed. `waiting_for_user` in `status` or `status_detail` now settles immediately once any devin-source message exists; with none yet the session may just be starting, so drain keeps polling, and `working` is unchanged. Live-verified: the same session went from a 150s timeout burn to a 9.9s one-poll harvest. Regression tests cover all three cases.
+- The PR-loops table implied `gh` parity in the cloud lane — corrected: `gh` ships unauthenticated inside cloud sessions, so the `git_*` tools are the sole cloud git control plane.
+
 ## [1.4.4] — the gated release
 
 Cost control becomes structure instead of convention. A fusion-default
