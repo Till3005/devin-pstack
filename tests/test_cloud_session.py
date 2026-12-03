@@ -454,6 +454,79 @@ class DrainTest(unittest.TestCase):
         self.assertEqual([m['message'] for m in result['final_messages']], ['msg 1'])
 
 
+class DiscoverTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.credentials, self.config = write_auth(self.tmp.name)
+        self.api = mock.patch.object(cloud_session, 'api_request').start()
+        self.addCleanup(mock.patch.stopall)
+        self.addCleanup(self.tmp.cleanup)
+
+    def argv(self, *rest):
+        return ['--credentials', self.credentials, '--config', self.config, *rest]
+
+    def sessions_page(self, sessions):
+        return {'items': sessions, 'has_next_page': False}
+
+    def messages_page(self, *messages):
+        return {
+            'items': [{'event_id': f'e{i}', 'source': source, 'message': message}
+                      for i, (source, message) in enumerate(messages)],
+            'has_next_page': False,
+        }
+
+    def worker(self, session_id='s1'):
+        return {
+            'session_id': session_id,
+            'title': 'worker title',
+            'status': 'running',
+            'created_at': '2026-12-03T07:00:00Z',
+        }
+
+    def test_discover_matches_nonce_in_first_user_message(self):
+        self.api.side_effect = [
+            self.sessions_page([self.worker()]),
+            self.messages_page(('user', 'WORKER nonce-1 do the task')),
+        ]
+        code, out = run(self.argv('discover', 'nonce-1', '--scan', '2'))
+        self.assertEqual(code, 0)
+        self.assertTrue(self.api.call_args_list[0][0][2].endswith('/sessions?first=2'))
+        self.assertEqual(json.loads(out), [{
+            'session_id': 's1',
+            'title': 'worker title',
+            'status': 'running',
+            'created_at': '2026-12-03T07:00:00Z',
+            'matched': True,
+        }])
+
+    def test_discover_returns_empty_when_nonce_absent(self):
+        self.api.side_effect = [
+            self.sessions_page([self.worker()]),
+            self.messages_page(('user', 'WORKER other do the task')),
+        ]
+        code, out = run(self.argv('discover', 'nonce-1'))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out), [])
+
+    def test_discover_ignores_nonce_in_later_user_message(self):
+        self.api.side_effect = [
+            self.sessions_page([self.worker()]),
+            self.messages_page(('user', 'initial instructions'),
+                               ('devin', 'working'),
+                               ('user', 'nonce-1 appears later')),
+        ]
+        code, out = run(self.argv('discover', 'nonce-1'))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out), [])
+
+    def test_discover_empty_session_list(self):
+        self.api.return_value = self.sessions_page([])
+        code, out = run(self.argv('discover', 'nonce-1'))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out), [])
+        self.assertEqual(self.api.call_count, 1)
+
+
 class SendTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

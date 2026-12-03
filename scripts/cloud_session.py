@@ -246,6 +246,33 @@ def list_sessions(auth: dict[str, str], args: argparse.Namespace) -> dict:
     }
 
 
+def message_text(item: dict) -> str:
+    text = item.get('message')
+    if isinstance(text, str):
+        return text
+    return json.dumps(text, sort_keys=True)
+
+
+def discover(auth: dict[str, str], args: argparse.Namespace) -> list:
+    sessions, _, _ = paged_items(auth, f"/v3/organizations/{auth['org_id']}/sessions", args.scan)
+    matches = []
+    for session in sessions:
+        session_id = session.get('session_id')
+        if not session_id:
+            continue
+        resource = f"/v3/organizations/{auth['org_id']}/sessions/{session_id}/messages"
+        items, _, _ = paged_items(auth, resource, 20)
+        first_user = next((item for item in items if item.get('source') == 'user'), None)
+        if first_user is None or args.nonce not in message_text(first_user):
+            continue
+        match = {'session_id': session_id, 'matched': True}
+        for key in ('title', 'status', 'created_at'):
+            if key in session:
+                match[key] = session[key]
+        matches.append(match)
+    return matches
+
+
 def session_active(summary: dict) -> bool:
     """True while the session can still write to its transcript."""
     if str(summary.get('status_detail')) in ACTIVE_STATUS_DETAILS:
@@ -318,7 +345,7 @@ def drain(auth: dict[str, str], args: argparse.Namespace) -> dict:
     }
 
 
-def emit(data: dict) -> None:
+def emit(data: Any) -> None:
     print(json.dumps(data, indent=2, sort_keys=True))
 
 
@@ -355,6 +382,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     list_p = sub.add_parser('list')
     list_p.add_argument('--limit', type=int, default=10)
+
+    discover_p = sub.add_parser(
+        'discover',
+        help='find recent sessions whose first user message contains a nonce')
+    discover_p.add_argument('nonce')
+    discover_p.add_argument('--scan', type=int, default=20,
+                            help='number of recent sessions to inspect')
 
     drain_p = sub.add_parser(
         'drain',
@@ -401,7 +435,8 @@ def main(argv: list[str] | None = None) -> int:
                        f"re-run with --confirm-paid."})
         return 2
     handlers = {'create': create, 'status': status, 'messages': messages,
-                'list': list_sessions, 'drain': drain, 'send': send}
+                'list': list_sessions, 'discover': discover,
+                'drain': drain, 'send': send}
     try:
         auth = resolve_auth(Path(args.credentials), Path(args.config))
         emit(handlers[args.command](auth, args))
