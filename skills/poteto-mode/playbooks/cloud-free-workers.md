@@ -19,6 +19,7 @@ WORKER <nonce>: <one-line goal>
 Repo: <public clone URL or pushed branch>. Do not push to main; open a PR or report text.
 Task: <fully self-contained scope — a cloud worker cannot see local uncommitted state>
 Verify: <a check the worker can run and pass/fail>
+Budget: <N> minutes wall-clock. At the cap, stop and post RESULT with whatever is proven — silence past budget reads as wandering.
 Permissions: if a tool stalls on an interactive grant, record it and move on — never wait for it.
 Finish with a final message shaped exactly — post it as a normal
 message in your OWN transcript, the artifact `drain` reads; a reply to
@@ -65,6 +66,7 @@ repo: Till3005/devin-pstack
 requires: [m012]                        # hard ordering: deps in done/ or merged
 conflicts: ["skills/poteto-mode/**"]    # advisory only — biases assignment, never blocks
 max_rounds: 2                           # review-fix cap before failed
+budget_min: 30                          # wall-clock cap; the driver interrupts past it
 type: task | review                     # review adds target_pr: <url>
 ---
 <brief body — the contract above, under the 4000-char cap>
@@ -79,17 +81,19 @@ PR: <url>
 BRANCH: <name>
 ```
 
-Derived lifecycle: `queued` (in `missions/queue/`, `requires` met) → `assigned` (fleet.md row stamped, brief sent) → `running` → `delivered` (settled with a matching-NONCE RESULT) → `reviewing`/`fixing` → `done`. `stalled` earns one nudge; `orphaned` requeues. Terminal states — each a `git mv` into `done/`, the fleet.md row carrying which: `done` (delivered and reviewed through to a mergeable or merged PR), `done-negative` (`RESULT: ISSUES` with no `PR:` — a legitimate terminal, the honest negative: the premise was falsified, which is a completed mission, recorded so it never requeues), `failed` (RESULT absent past the nudge cap, or `max_rounds` exceeded).
+Derived lifecycle: `queued` (in `missions/queue/`, `requires` met) → `assigned` (fleet.md row stamped, brief sent) → `running` → `delivered` (settled with a matching-NONCE RESULT) → `reviewing`/`fixing` → `done`. `stalled` earns one nudge; `orphaned` requeues. Terminal states — each a `git mv` into `done/`, the fleet.md row carrying which: `done` (delivered and reviewed through to a mergeable or merged PR), `done-negative` (`RESULT: BLOCKED`, or `ISSUES` with no `PR:` — a legitimate terminal, the honest negative: the premise was falsified or impossible, which is a completed mission, recorded so it never requeues — trust it, never retry the premise), `failed` (RESULT absent past the nudge cap, or `max_rounds` exceeded).
 
 Driver cycle — every step derives from current state, so a rerun after a crash converges:
 
 1. `git pull` the ops branch; read `DRIVER`. A foreign heartbeat younger than two cycle intervals → stand down this cycle. Stale or absent → write your own claim and drive. Two drivers' worst case is a duplicate brief send — harmless, since a re-sent brief re-wakes a parked worker into the same task.
 2. Refresh each rostered session (`status`). Dead (404/archived/unresolvable) → roster dead; its mission requeues with a continuation brief ("prior worker died; continue branch `<b>`; PR `<url>` if opened") — branch and PR come from live reads.
-3. Harvest settled workers (`drain`; `messages` for one already parked): match `NONCE:` to a mission; `git mv` terminal missions to `done/`. Settled without a RESULT → one "reply RESULT:" nudge; a second stall fails the mission and frees the slot. Mind `messages --limit N`: it pages from the head of the event stream — the N oldest events, with `has_next_page` flagging the rest — so the tail of a long session needs a `--limit` past its length, or `drain`, which is the tail-aware read.
+3. Harvest settled workers (`drain`; `messages` for one already parked): match `NONCE:` to a mission; `git mv` terminal missions to `done/`. Settled without a RESULT → one "reply RESULT:" nudge; a second stall fails the mission and frees the slot. A worker still `working` past its mission's `budget_min` is wandering, not slow — `send` a redirect or demand the RESULT now; never wait for self-termination. Mind `messages --limit N`: it pages from the head of the event stream — the N oldest events, with `has_next_page` flagging the rest — so the tail of a long session needs a `--limit` past its length, or `drain`, which is the tail-aware read.
 4. Assign: idle worker × eligible queued mission. Stamp the fleet.md row and push, then `send` the brief — the mission file's body, frontmatter stripped — mark-then-send means a crash between the two re-derives, and a duplicate send is harmless. `conflicts:` overlap with in-flight work biases the pick, never blocks it.
 5. Review: delivered PRs get a `type: review` mission on a different worker; `FIX:` returns to the implementer (its checkout and PR are costly to move), `round` capped by `max_rounds`. Fleet under two sessions or all busy → a local `run_subagent` reviews the fetched branch.
 6. Checkpoint: rewrite `fleet.md`, refresh the `DRIVER` heartbeat, push.
 7. Wait, repeat — an interactive run, or a `scripts/local_schedule.py` tick (arming UNPROVEN on this install).
+
+Failure semantics, measured U10 on `08043ad6`/`264cfbac` (zero quota). Impossible missions are fast honest negatives — a clone-and-edit brief against a nonexistent repo settled `RESULT: BLOCKED` with the verbatim git error 62s after send; trust the verdict and record `done-negative`. The dangerous case is the vague contract-free brief: one never settled in 12 minutes, held `working` with a silent transcript, and autonomously opened an unplanned PR — contract precision is the safety boundary, which is why `Budget:`/`budget_min` is a template field and not advice. `send` is the interrupt: 3s ack, ~45s end-to-end measured from delivery, so a driver can and should redirect a running or wandering worker. Reuse is safe — 15 missions over 11.7h on one slot showed flat ack latency and zero instruction drift — but the first `send` into a long-parked slot pays a one-time ~2min cold ack, so pre-warm rostered slots before assigning. Detection signatures: settled with `RESULT: BLOCKED` is the honest negative; `working` plus transcript silence is ambiguous — the only outside observables are the `pull_requests` delta and the wall clock.
 
 Adoption binds each worker slot once: the human pastes `WORKER fleetboot-<date>: reply exactly "READY"`, then the driver's adopt step — a `status` GET, the `free-for-teams` mode gate, a roster write — registers it. Only rostered sessions ever receive briefs; a dead slot re-binds with the same two gestures. Reuse is the normal path, not the exception: real operation re-binds parked sessions, which needs no fresh paste — the adopt step alone (`status` GET, mode gate, roster write) registers the slot for its next mission. Two consequences, stated plainly: a reused session's title does not change, so nonce-in-title matching only ever works on fresh sessions; on a reused slot the roster's session-id ↔ mission mapping is the correlation key, and the nonce lives in the brief body and the RESULT's `NONCE:` line, not the title.
 

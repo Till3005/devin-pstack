@@ -40,6 +40,12 @@ sibling-message path against the parked sibling worker
 harvest rule encoded in the new rows below. Rows marked `08043ad6`
 round 6 / round 7.*
 
+*2026-12-04 round 8: failure-mode probes (U10, zero quota) — an
+impossible mission's settle time, a contract-free mission's wandering
+signature, `send` course-correction latency on parked sibling
+`264cfbac`, and 15-mission/11.7h reuse on `08043ad6`. Rows marked
+round 8.*
+
 ## Surfaces — all PASS
 
 | Surface | Test | Result |
@@ -98,6 +104,10 @@ round 6 / round 7.*
 | cloud session control plane → `devin_session_interact` mutating actions | base `message` invoked and verified (self round 6, cross-session wake round 7); optional args schema-captured, never exercised: `forward_user_message_ids`, `attachment_urls`, `notify_on_response`; actions schema-captured, never invoked: `sleep`; `terminate(archive_on_terminate?)`; `archive`/`unarchive(mark_done?)`; `set_tags(tags — full replacement)`; `rename(title)`; `forward_to_slack(request_id, slack_channel_id?, slack_thread_ts?)` | free (in-session) | PASS — message verified; remaining actions schema-only by design (session 08043ad6, round 6, 2026-12-03) |
 | cloud sibling path → `devin_session_interact` `message` cross-session | `message` from 08043ad6 to parked sibling `264cfbacbf0c44b6952267e339eae584` woke it (status running); the sibling executed and replied within ~15 seconds. Sibling final state: status running, status_detail waiting_for_user, free-for-teams, acus_consumed 0.0 | free (in-session) | PASS (session 08043ad6, round 7, 2026-12-03) |
 | cross-session harvest rule | CRITICAL: the sibling's reply arrived in the SENDER session as a live cross-session event; it NEVER appeared in the sibling's own transcript via `get_messages` (7 polls over ~6 min — the injected wake showed as `[user: Devin Session (api)]` but the reply did not). `waiting_for_user` is a settle signal only — it cannot distinguish answered-correctly from parked. Durable harvest requires the worker's self-posted transcript message | free (in-session) | PASS — the negative is the finding (session 08043ad6, round 7, 2026-12-03) |
+| free mission → honest negative | impossible brief (clone a nonexistent repo, add a README) settled `RESULT: BLOCKED` carrying the verbatim `fatal: repository ... not found` 62s after send — BLOCKED is terminal, the premise is never retried | free (in-session) | PASS (session 08043ad6, round 8, 2026-12-04) |
+| free mission → wandering signature | contract-free brief ("improve it somehow, take your time") never settled in 12min: `status_detail: working` on every poll with zero new transcript messages, while `pull_requests` went 2→3 — the worker autonomously opened an unplanned PR; from outside, only the PR delta and the wall clock distinguish wandering from slow | free (in-session) | PASS — the hazard is the finding (session 08043ad6, round 8, 2026-12-04) |
+| parked/running worker → `send` course-correction | `cloud_session.py send` into parked `264cfbac` acked in ~3s; the transcript reply (`T3-RECOVERED`) posted ~45s after delivery — a running or wandering worker can be redirected mid-flight, latency measured from delivery not POST | free (in-session) | PASS (session 264cfbac, round 8, 2026-12-04) |
+| free-session reuse → drift | one slot ran 15 missions over 11.7h with flat ack latency and zero instruction drift; a long-parked slot's first `send` pays a one-time ~2min cold ack — pre-warm rostered slots before assigning | free (in-session) | PASS (session 08043ad6, round 8, 2026-12-04) |
 
 ## Environment prerequisites discovered (machine-specific, documented)
 
