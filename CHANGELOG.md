@@ -2,6 +2,28 @@
 
 All notable changes to this port. Since 1.0.0, versioning follows the port rather than upstream pstack; older entries retain their upstream-tracking `+devin.N` names.
 
+## [1.4.4] — the gated release
+
+Cost control becomes structure instead of convention. A fusion-default
+session burned plan quota unnoticed, so the scripts now carry hard
+gates ahead of any network call and every skill that can spend quota
+carries the same inviolable approval contract. The free-session story
+is told honestly: no script can start one — the server rejects every
+API, CLI, and pty start — so the zero-quota pattern is human-started
+workers whose results automation drains over the read-only v3 API.
+
+### Added
+- `cloud_session.py drain <id> [--timeout N] [--interval N]`: polls status until the session settles or times out, then prints the final assistant message(s) — the read-back lever and worker result contract. Verified live against a suspended session.
+- `cloud-free-workers` playbook (the 25th): the compliant zero-quota fan-out — the human opens free sessions in the webapp/Desktop picker (Pro 2 / Max 4 concurrency caps), automation prepares nonce-titled briefs and drains results; registered in poteto-mode's list, poteto-help routing, and README/guide counts.
+- The inviolable cost-approval contract across poteto-mode, swarm, arena, the playbooks, setup-pstack, and the execution router: `ask_user_question` presents cost classes (free SWE-2.x, concurrency-capped, human-started only, versus the paid `devin_mode`s) before any quota spend; `pstack-models.md` entries count as the pre-approved envelope that unattended operation must name with caps. Silent defaults are never an approval.
+
+### Changed
+- `cloud_session.py create`: hard gates — an explicit user-chosen `--mode` is required (the silent lite default is gone) and the call refuses without `--confirm-paid`, gated before auth so no request is ever sent. Error paths verified firing before any network call.
+- `cloud_free_session.py` renamed `cloud_pty_session.py`: explicit `--model` required, SWE-2.x names only. Its real niche stands — the pty-driven `/model` picker is the only programmatic path to SWE-2.x cloud models, which the v3 API rejects outright.
+
+### Fixed
+- The v1.4.3 free-mode-automation premise is corrected plainly: `cloud_free_session.py` never created free sessions — it creates paid `swe-2-*` preview sessions (`selected_devin_mode: swe-2-*`, not the human-started `free-for-teams`), and the server rejects every scripted free-mode start. The rename removes the false claim from the name; corrections propagated through swarm, the execution router, setup-pstack, the verification matrix, and `docs/harness/devin.md`, with the 1.4.3 entry carrying a dated correction blockquote per the 1.4.1 convention and tagged history left intact. No free claims remain anywhere.
+
 ## [1.4.3] — the free release
 
 > **Correction (2026-12-03, same day):** the premise below is dead.
