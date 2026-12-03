@@ -597,6 +597,57 @@ class DrainTransientTest(unittest.TestCase):
         self.assertEqual(result['transient_failures'], 18)
         self.assertEqual(result['polls'], 2)
 
+    def test_drain_reuses_transcript_checkpoint_across_waiting_polls(self):
+        status_resource = '/v3/organizations/org-test123/sessions/s9'
+        message_resource = status_resource + '/messages'
+        statuses = iter([
+            {'session_id': 's9', 'status': 'running', 'status_detail': 'waiting_for_user'},
+            {'session_id': 's9', 'status': 'running', 'status_detail': 'waiting_for_user'},
+            {'session_id': 's9', 'status': 'running', 'status_detail': 'waiting_for_user'},
+        ])
+        afters = []
+        incremental_calls = 0
+
+        def user_items(first, count):
+            return [{'event_id': f'e{i}', 'source': 'user', 'message': f'old {i}'}
+                    for i in range(first, first + count)]
+
+        def page(after):
+            if after is None:
+                return {'items': user_items(0, 200), 'has_next_page': True, 'end_cursor': 'c1'}
+            if after == 'c1':
+                return {'items': user_items(200, 200), 'has_next_page': True, 'end_cursor': 'c2'}
+            if after == 'c2':
+                return {'items': user_items(400, 50), 'has_next_page': False, 'end_cursor': 'c3'}
+            if after == 'c3':
+                nonlocal incremental_calls
+                incremental_calls += 1
+                if incremental_calls == 1:
+                    return {'items': [], 'has_next_page': False, 'end_cursor': 'c3'}
+                return {'items': [{'event_id': 'e450', 'source': 'devin', 'message': 'done'}],
+                        'has_next_page': False, 'end_cursor': 'c4'}
+            return {'items': [], 'has_next_page': False, 'end_cursor': 'c4'}
+
+        def api(auth, method, resource):
+            if resource == status_resource:
+                return next(statuses)
+            self.assertTrue(resource.startswith(message_resource + '?'))
+            after = None
+            if 'after=' in resource:
+                after = resource.split('after=', 1)[1]
+            afters.append(after)
+            return page(after)
+
+        self.api.side_effect = api
+        code, out = run(self.argv('drain', 's9', '--interval', '5'))
+        self.assertEqual(code, 0)
+        result = json.loads(out)
+        self.assertFalse(result['timed_out'])
+        self.assertEqual([m['message'] for m in result['final_messages']], ['done'])
+        # Three pages are one initial catch-up; every later poll/final
+        # refresh costs one incremental page regardless of the 450-event history.
+        self.assertEqual(afters, [None, 'c1', 'c2', 'c3', 'c3', 'c4'])
+
     def test_drain_retries_urlerror_with_a_socket_reason(self):
         self.api.side_effect = [
             urllib.error.URLError(TimeoutError('timed out')),
