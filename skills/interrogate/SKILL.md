@@ -19,7 +19,7 @@ Read the execution router at `../poteto-mode/references/execution-router.md`.
 - Use `local-full` when the scope is present in the local checkout and same-machine verification is enough. Each adversary still gets its own worktree or private output directory.
 - Use `blocked` only for physical impossibilities. Reduced local model diversity is disclosed in the output, never hidden.
 
-Cloud lanes read `cloud_modes` and the `interrogate reviewers` line, default `ultra`, `fusion`, `fast-ultra`. The local lane reads `local_profiles`; reduced model diversity must be named. When the lane offers only one reviewer, that reviewer runs several passes from distinct angles — security, correctness, contract, operability — rather than one broad pass.
+Cloud lanes read `cloud_modes` and the `interrogate reviewers` line, default `ultra`, `fusion`, `fast-ultra`. Cloud reviewers spend real quota, so before spawning ask the user with the structured question tool — cost class named for each option (free-mode SWE-2.x vs the paid modes) — and proceed only on explicit approval or inside the pre-approved `pstack-models.md` envelope, per the cost-approval rule in `../poteto-mode/SKILL.md`. The local lane reads `local_profiles`; reduced model diversity must be named. When the lane offers only one reviewer, that reviewer runs several passes from distinct angles — security, correctness, contract, operability — rather than one broad pass.
 
 ## Fan out
 

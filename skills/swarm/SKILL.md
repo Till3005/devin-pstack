@@ -28,6 +28,7 @@ Read the execution router at `../poteto-mode/references/execution-router.md` bef
 
 Use direct cloud orchestration when the current session is already in Devin Cloud.
 
+- Cloud workers spend real plan quota. Before spawning, ask the user with the structured question tool, presenting the concrete options with their cost class — free-mode SWE-2.x (zero quota, Pro 2 / Max 4 concurrent) versus the paid modes `lite`/`fast`/`normal`/`fusion`/`ultra` — and proceed only on explicit approval with the user-chosen model. Modes the user pre-approved in `~/.devin/rules/pstack-models.md` count as an approved envelope; anything outside it gets asked, never defaulted.
 - Pick worker modes from `cloud_modes` in `~/.devin/rules/pstack-models.md`. Legacy top-level role lines still count as cloud modes. If the rule or `swarm workers` line is missing, use `normal`.
 - For `auto` or `inherit-parent`, omit `devin_mode` so workers inherit the parent mode.
 - For one to four workers, use one `devin_session_create` batch with `notify_on_response: true` on every spec. For five or more workers, a race you may rerun, or any pipeline, use `run_workflow` so a crash resumes instead of respawning the swarm.
@@ -35,12 +36,21 @@ Use direct cloud orchestration when the current session is already in Devin Clou
 
 ### local-full
 
-Use `run_subagent` when the current session is local. This is the only local lane; there is no cloud fallback. (`scripts/cloud_session.py` can create a cloud session from local over the v3 API, but such a child is outside the swarm contract — no `notify_on_response`, no `run_workflow`, no `read_subagent` drain — so it is an explicit side channel for cloud-resident work, never a swarm worker.)
+Use `run_subagent` when the current session is local. This is the only local lane; there is no cloud fallback. (`scripts/cloud_session.py` can create a cloud session from local over the v3 API, but it stays control-plane-only: such a child is outside the swarm contract — no `notify_on_response`, no `run_workflow`, no `read_subagent` drain — so it is an explicit side channel for cloud-resident work, never a swarm worker.) The opt-in `cloud-free` worker substrate below is the one sanctioned exception.
 
 - Pick the profile from `local_profiles` in `~/.devin/rules/pstack-models.md`, normally the `swarm workers` line. If no rule exists, use the plugin's write-capable delegate profile for write workers — `poteto-agent` or `devin-pstack:poteto-agent`, whichever form your session exposes — and `subagent_explore` for read-only workers.
 - Never pass `devin_mode` to a local subagent.
 - Prefer foreground for writers unless permissions are preflighted. Background workers cannot request new permission.
 - Keep local fan-out sized to the machine. Strong isolation is available: seatbelt sandbox or Docker per worker when the task needs it (probe first). Platform-sensitive swarms can use Docker Linux lanes; Windows coverage is physically impossible and must be stated as a gap, never faked.
+
+#### cloud-free workers
+
+An opt-in worker substrate under `local-full`, not a lane and never an automatic fallback: the caller chooses it explicitly when `low-cost` and `parallel-fanout` are both declared and local rate limits bind. It spawns free-mode SWE-2.x cloud sessions through `scripts/cloud_free_session.py` — zero plan quota, concurrency-capped at Pro 2 / Max 4. Zero quota does not skip approval: ask the user with the structured question tool, naming the free model (`SWE-2.1` / `SWE-2 Flash`) and the slot count, and proceed only on explicit approval or a pre-approved `pstack-models.md` envelope with caps.
+
+- Spawn one background process per worker: `scripts/cloud_free_session.py run --prompt-file brief-i.txt > out/worker-i.transcript 2> out/worker-i.err &`, with N ≤ the plan's free concurrency cap.
+- `cloud_free_session.py` never emits the session id (a known gap — TODO: the script should print it). Drain by `wait`ing each pid, parsing the worker's final `RESULT:` block from its transcript file, and matching the session in `scripts/cloud_session.py list` by `created_at` for the authoritative `status`/`messages` check. `devin_mode: null` on read-back is the proof no paid mode was billed.
+- Exit 4/5 (model failed to set / no turn) means the worker never ran — respawn once. Exit 3 (timeout) may still finish server-side; verify with `status` before recording a gap.
+- Briefs carry the same standalone contract as local workers plus a `RESULT: PASS|ISSUES|BLOCKED` block the worker must end with. Keep cloud-free workers on public-repo work whose output is text or a PR — nothing local reaches the cloud VM, and there is no `notify_on_response` or `run_workflow` resume.
 
 ### blocked
 

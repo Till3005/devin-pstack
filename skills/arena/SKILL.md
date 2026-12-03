@@ -24,6 +24,7 @@ Every candidate gets the same prompt, so the prompt is the contract.
 
 Prefer a cloud lane for non-trivial generation because it preserves independent checkouts and mode diversity.
 
+- Cloud candidates spend real plan quota. Before spawning, ask the user with the structured question tool, presenting the concrete options with their cost class — free-mode SWE-2.x (zero quota, Pro 2 / Max 4 concurrent) versus the paid seat modes — and proceed only on explicit approval with the user-chosen modes. Seats inside the user's pre-approved `pstack-models.md` envelope count as approved; anything outside gets asked, never defaulted.
 - Read `cloud_modes` in `~/.devin/rules/pstack-models.md`. The default `arena runners` value is `ultra`, `fusion`, and `fast-ultra`. Legacy top-level role lines still count as cloud modes.
 - An `auto` or `inherit-parent` entry means omit `devin_mode` for that seat.
 - `devin_mode` accepts only its documented enum: the six modes plus the `swe-2-medium`/`swe-2-high`/`swe-2-max` tiers. Arbitrary model slugs and vendor choice are not selectable on this axis. Mode diversity is the spread available in cloud lanes.

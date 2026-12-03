@@ -57,6 +57,8 @@ Tell the user which lines you migrated or dropped.
 
 Use the existing budget flow for cloud lanes. The same answer also steers the local lane in step 4.
 
+What the user picks here is more than a default: the `cloud_modes` written below are the user's standing pre-approval envelope. pstack's cost-approval rule treats an entry in this file as approval to create cloud sessions in that mode without re-asking, and unattended runs may only spend inside it, with caps. So ask with the cost class named for each option — the free-mode SWE-2.x tier (zero quota, concurrency-capped at Pro 2 / Max 4, interactive-picker only) versus the paid `devin_mode`s that draw real plan quota — so the user approves spend with the price visible.
+
 Offer these exact budget labels, preferring the structured question tool:
 
 - `large — ultra default`
@@ -173,6 +175,8 @@ local_profiles:
 ```
 
 Preserve user overrides on reruns unless the user asks for a reset.
+
+The written file is the standing approval every pstack skill checks before spending quota: a `cloud_modes` or `local_profiles` entry is the user's pre-approved envelope for that role, so agents may create sessions in it without re-asking, and anything outside it requires a fresh explicit approval. Unattended runs reference this envelope and its caps — never silent defaults.
 
 ### 7. Confirm the lanes
 

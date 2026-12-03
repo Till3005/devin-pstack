@@ -13,7 +13,7 @@ If the scope is ambiguous, state your interpretation and explore. The user can r
 
 Read the execution router at `../poteto-mode/references/execution-router.md`. This is read-only same-machine research by default, so the `local-full` lane is preferred when `run_subagent` is available. Use `subagent_explore` or the configured `research` profile.
 
-Use `cloud-native` when the repository is only available in cloud or the user explicitly wants an isolated cloud reader; the reader is a cloud child session via direct `devin_session_create` with `notify_on_response: true`. Otherwise `local-full` is the default: a local subagent reads the local checkout.
+Use `cloud-native` when the repository is only available in cloud or the user explicitly wants an isolated cloud reader; the reader is a cloud child session via direct `devin_session_create` with `notify_on_response: true`. That child spends real quota, so create it only after explicit user approval of the mode (or inside the pre-approved `pstack-models.md` envelope), per the cost-approval rule in `../poteto-mode/SKILL.md`. Otherwise `local-full` is the default: a local subagent reads the local checkout.
 
 If no lane is available, answer directly in the parent session for small scopes or use the blocked contract for large scopes.
 

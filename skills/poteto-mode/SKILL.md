@@ -75,7 +75,7 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 
 **Just do it.** Use any MCP tool. Reversible work and external actions (team chat, ticket updates, kicking off evals) proceed without asking.
 
-**Always pause** for irreversible writes: force-push to shared branches, deploys, data deletion, customer messages.
+**Always pause** for irreversible writes: force-push to shared branches, deploys, data deletion, customer messages. Quota-spending actions pause too: no cloud session or paid-model call proceeds without the cost-approval rule below — explicit user approval of the mode, or a pre-approved `pstack-models.md` envelope.
 
 **Session overrides:** "Don't stop" / "going to bed" / "run until done" / "be fully autonomous" → keep going.
 
@@ -90,6 +90,8 @@ Read the leaf skill in full for any principle you apply. Each entry names when i
 **local-full.** In a local Desktop session, use `run_subagent` for same-machine exploration, edits, verification, UI control, and parallel fan-out. `devin_mode` is invalid there. Use the profile named by the `local_profiles` mapping in `~/.devin/rules/pstack-models.md`; if none exists, use the plugin's write-capable delegate profile for pstack work and `subagent_explore` for read-only research. Profile names depend on the install: the zero-auth symlink install exposes them bare (`poteto-agent`, `comment-sicko`), the managed plugin install exposes them namespaced (`devin-pstack:poteto-agent`, `devin-pstack:comment-sicko`). Use whichever form your session actually exposes; never pass a form that is not in your available profiles. Foreground is the safe default for writers. Use background only when the required tools are already approved or preflighted. Isolation is real: worktrees by default, seatbelt sandbox or Docker containers when the contract needs stronger isolation. Durability is real too: unattended arcs arm through `scripts/local_schedule.py`, degrading to session-scoped operation when CLI auth is absent. Size fan-out to the machine honestly rather than pretending cloud-scale capacity.
 
 **blocked.** If the task contract needs a missing lane, stop before side effects and use the blocked contract in the execution router. Do not emulate durable cloud behavior with a fragile local loop.
+
+**Cost approval — inviolable.** Creating a cloud session or invoking a paid-model capability spends real plan quota, so it requires explicit prior user approval. Before spawning, ask the user with the structured question tool, presenting the concrete options with their cost class — free-mode SWE-2.x (zero quota, concurrency-capped at Pro 2 / Max 4) versus the paid modes `lite`/`fast`/`normal`/`fusion`/`ultra` (real quota consumption) — and proceed only on explicit approval with the user-chosen model. Modes the user pre-approved in `~/.devin/rules/pstack-models.md` count as an approved envelope. Unattended or automated operation must reference a pre-approved envelope with caps and name it; silent defaults are never an approval.
 
 **Configuration.** `/setup-pstack` writes `~/.devin/rules/pstack-models.md` with two sections. `cloud_modes` holds Devin agent modes for cloud lanes. `local_profiles` holds local subagent profiles for `run_subagent`. A legacy file with top-level role lines is still honored as cloud mode configuration, but tell the user once per session to rerun `/setup-pstack`. `inherit-parent` or `auto` in `cloud_modes` means omit `devin_mode`. In `local_profiles` it means `subagent_general`. Cloud modes and local model ids are not interchangeable.
 
