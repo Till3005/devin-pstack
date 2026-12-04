@@ -1,6 +1,21 @@
 # Changelog
-
 All notable changes to this port. Since 1.0.0, versioning follows the port rather than upstream pstack; older entries retain their upstream-tracking `+devin.N` names.
+
+## [1.5.0]
+
+Fleet orchestration capability arc, production-proven, plus a plugin-contract fix.
+
+### Added
+- `cloud_session.py`: `send`, `drain`, `discover`, `messages --tail` — the free-fleet control plane
+- Free-fleet orchestration doctrine in `cloud-free-workers`: brief template with mandatory wall-clock budget, own-transcript RESULT contract, done-negative terminal state, mid-course correction via `send`, reuse-safety rules
+
+### Fixed
+- Root `AGENTS.md` no longer leaks contributor instructions into plugin-user sessions; moved to `.devin/rules/development.md` (issue #2, thanks @suree33)
+- `drain` could fail to settle on long transcripts and returned stale prefixes in capped runs; transcript reads are now bounded per poll
+- `drain` retries transient network errors instead of aborting
+
+### Changed
+- Release policy: trigger-based minimal versioning, documented in `.devin/rules/releases.md`
 
 ## [1.4.7] — the flown release
 
