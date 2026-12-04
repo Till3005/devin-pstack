@@ -17,7 +17,7 @@ Fleet orchestration capability arc, production-proven, plus a plugin-contract fi
 ### Changed
 - Release policy: trigger-based minimal versioning, documented in `.devin/rules/releases.md`
 
-## [1.4.7] — the flown release
+## [1.4.7]
 
 The zero-quota fleet pattern completes the loop from design to doctrine:
 a free-fleet orchestration section went from a three-candidate arena
@@ -32,7 +32,7 @@ the leverage landed in the text layer.
 - Fleet facts encoded from the U1 run, where they bite: session reuse is the normal adopt path — parked sessions re-bind via status GET + free-mode gate + roster write, and titles never change on reuse, so the roster mapping is the correlation key (also flagged at swarm's nonce-in-title step); the mission file is the ops record, not the payload — the injectable brief is the body with frontmatter stripped, or the frontmatter displaces `WORKER <nonce>:` from line 1; terminal states are named — `done`, `done-negative` (RESULT: ISSUES with no PR; a falsified premise is a completed mission, never requeued), `failed`; `messages --limit` pages from the head of the event stream (oldest N), noted at the harvest step and in `docs/harness/devin.md`.
 - Cloud platform trailer discovery: the platform auto-appends its own provenance — PR #3's commits show `Generated with [Devin]` once plus `Co-Authored-By: Devin AI`, and brief-demanded manual trailers added a second `Co-Authored-By` line — so cloud worker briefs must omit trailer instructions. Which other environments auto-append is UNPROVEN.
 
-## [1.4.6] — the recursive release
+## [1.4.6]
 
 The zero-quota loop feeds itself: PR #3, the first production change
 written entirely by a human-started free-for-teams worker, lands in the
@@ -51,7 +51,7 @@ cloud capability facts move into permanent skill structure.
 ### Fixed
 - `cloud_session.py drain`: a raw transport drop during the long poll killed the harvest loop — observed twice in production as `ssl.SSLError: UNEXPECTED_EOF_WHILE_READING` escaping mid-read — while the cloud session itself ran unaffected. SSL errors, timeouts, connection resets, and socket-level `URLError`s now count as transient, sleep the normal interval, and retry, capped at 10 consecutive failures with a clear `ApiError`; a successful poll resets the streak. HTTP-level `ApiError` and non-socket `URLError`s still fail fast, and the result reports `transient_failures` when nonzero. Six regression tests.
 
-## [1.4.5] — the mapped release
+## [1.4.5]
 
 The cloud capability map goes from partial to near-exhaustive, and the
 whole survey cost zero quota: every probe ran inside one human-started
@@ -71,7 +71,7 @@ timeout on finished workers.
 - `cloud_session.py drain`: a finished free session parks in `waiting_for_user` indefinitely — it waits for follow-up input rather than exiting — so drain burned the full timeout after the final message had landed. `waiting_for_user` in `status` or `status_detail` now settles immediately once any devin-source message exists; with none yet the session may just be starting, so drain keeps polling, and `working` is unchanged. Live-verified: the same session went from a 150s timeout burn to a 9.9s one-poll harvest. Regression tests cover all three cases.
 - The PR-loops table implied `gh` parity in the cloud lane — corrected: `gh` ships unauthenticated inside cloud sessions, so the `git_*` tools are the sole cloud git control plane.
 
-## [1.4.4] — the gated release
+## [1.4.4]
 
 Cost control becomes structure instead of convention. A fusion-default
 session burned plan quota unnoticed, so the scripts now carry hard
@@ -93,7 +93,7 @@ workers whose results automation drains over the read-only v3 API.
 ### Fixed
 - The v1.4.3 free-mode-automation premise is corrected plainly: `cloud_free_session.py` never created free sessions — it creates paid `swe-2-*` preview sessions (`selected_devin_mode: swe-2-*`, not the human-started `free-for-teams`), and the server rejects every scripted free-mode start. The rename removes the false claim from the name; corrections propagated through swarm, the execution router, setup-pstack, the verification matrix, and `docs/harness/devin.md`, with the 1.4.3 entry carrying a dated correction blockquote per the 1.4.1 convention and tagged history left intact. No free claims remain anywhere.
 
-## [1.4.3] — the free release
+## [1.4.3]
 
 > **Correction (2026-12-03, same day):** the premise below is dead.
 > `devin_mode: null` is not proof of a free session — paid SWE-2.x
@@ -126,7 +126,7 @@ mode was billed.
 ### Changed
 - `docs/harness/devin.md`: the two cloud levers documented as complementary — `cloud_session.py` speaks the v3 API and creates only paid-mode sessions; `cloud_free_session.py` creates the free-mode sessions the API cannot. The measured TUI mechanics are recorded: the terminal queries the driver must answer, verbatim `/model` display names over arrow-driving, and `OSC 7501` as the completion signal.
 
-## [1.4.2] — the corrected release
+## [1.4.2]
 
 Claims get audited against the systems they describe: the published
 "lite is free" reading is retracted and the real billing model is
@@ -147,7 +147,7 @@ details across the matrix and the capability catalog.
 - `cloud_session.py`: real v3 pagination — `first`/`after` replace the `limit` parameter the server silently ignored; `messages` and `list` follow cursors until the requested limit with a stuck-cursor guard, and `has_next_page` reflects the server.
 - `local_sessions.py`: `get`/`search` read only the session's main chain — `message_nodes` is a forest whose subagent chains re-record the shared prefix, inflating kickoffs ~5x; walk `parent_node_id` from `main_chain_id`, falling back to all nodes when the head is unknown. Workspace-scoped search with zero results prints a parent-workspace hint to stderr while stdout stays pure JSON.
 
-## [1.4.1] — the empirical release
+## [1.4.1]
 
 > **Correction (2026-12-03, same day):** the "0.0 ACU" readings below were
 > reported as evidence that lite cloud sessions are free. They are not.
@@ -176,7 +176,7 @@ that opens lite-mode cloud sessions at 0.0 ACU.
 ### Fixed
 - `recall` retries the parent workspace on empty results; the install script reports already-linked counts.
 
-## [1.4.0] — the economical release
+## [1.4.0]
 
 Budgets resolve to real model values on both lanes: cloud execution
 steps a verified cost ladder, and local fan-out pins free-tier SWE-2.1
@@ -193,7 +193,7 @@ fully enumerated against the v3 session-creation API.
 ### Fixed
 - The `devin_mode` surface is aligned with the v3 session-creation API: the probe and docs enumerate all nine enum values including `swe-2-medium`, `swe-2-high`, and `swe-2-max`; `arena` drops the contradicted no-slugs claim; the ladder ordering is annotated as pstack's convention, with `fast-ultra`'s placement honestly unverified.
 
-## [1.3.1] — the hardened release
+## [1.3.1]
 
 `watch-pr` survives the failures a launchd watcher actually meets,
 `deslop` reviews committed history without editing it, and the Lean
@@ -214,7 +214,7 @@ extractor's batched path honors its environment contract.
 - `watch-pr`: spawn failures (missing `gh`, broken `PATH`) wrap into verdicts instead of raw stack traces.
 - `watch-pr`: a PR with zero checks configured reads as no-CI and can reach READY; only unknown read failures fail closed. 64/64 tests including ten regressions.
 
-## [1.3.0] — the proven release
+## [1.3.0]
 
 The local lane now watches pull requests itself, and the statechart
 pipeline's dual formal verification is proven end-to-end on both TLA+
@@ -242,7 +242,7 @@ and Lean 4, live toolchains included.
 ### Removed
 - `probe_devin_mcp`, superseded with the MCP lane; the nonfunctional `.cursor-plugin` manifest; unreferenced upstream marketing assets.
 
-## [1.2.0] — the verified release
+## [1.2.0]
 
 First behaviorally verified stable release: every surface and capability
 mapping tested end-to-end on a real machine, at zero or minimal cost.
