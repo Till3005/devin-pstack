@@ -1,3 +1,8 @@
+---
+description: Contributor gates and the enforced-rules contract for the devin-pstack repo
+trigger: always_on
+---
+
 # Agent instructions for devin-pstack
 
 ## Verify before finishing
