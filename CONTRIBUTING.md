@@ -16,7 +16,7 @@ Do not commit when any fail.
 
 ## Rules are enforced, not wished for
 
-`AGENTS.md` pairs each repo rule with the validator function or mechanism that enforces it. When you change something a rule covers, extend the enforcement, not just the prose. The judgment-call rules in the same file have no enforcer by design; read them before mass-editing anything.
+`.devin/rules/development.md` pairs each repo rule with the validator function or mechanism that enforces it. It is a `.devin/` project rule — auto-loaded in sessions working in this repo, but not part of the plugin contract, so it never ships into plugin users' sessions (a root `AGENTS.md` would). When you change something a rule covers, extend the enforcement, not just the prose. The judgment-call rules in the same file have no enforcer by design; read them before mass-editing anything.
 
 ## Commit style
 
@@ -30,6 +30,7 @@ Conventional commits: `type(scope): subject`, imperative, no trailing period. Sc
 | `agents/` | Subagent profiles (`poteto-agent`, `comment-sicko`) |
 | `scripts/` | Validator, execution router, probes, launchd layer. Single source at repo root |
 | `tests/` | stdlib `unittest` suite |
+| `.devin/rules/` | Always-on contributor rules injected into repo sessions (not shipped by the plugin) |
 | `docs/guide/` | Ten-part walkthrough |
 | `docs/harness/` | Lane model, adaptation tables, verification matrix |
 
