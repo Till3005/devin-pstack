@@ -75,7 +75,7 @@ Verify any local install: `devin skills list | grep swarm` and `bash scripts/ins
 
 ## What's inside
 
-**62 skills + 2 subagent profiles + 25 playbooks** — skills in `skills/`, profiles in `agents/`, playbooks under `skills/poteto-mode/playbooks/` — grouped by what they do for you:
+**63 skills + 2 subagent profiles + 25 playbooks** — skills in `skills/`, profiles in `agents/`, playbooks under `skills/poteto-mode/playbooks/` — grouped by what they do for you:
 
 <details open>
 <summary><b>Orchestration & fan-out</b> — run many agents, one answer</summary>
@@ -103,6 +103,7 @@ Playbooks live under `skills/poteto-mode/playbooks/`: `shipping`, `babysit`, `au
 | `deslop` | Remove agent slop from a diff before it ships |
 | `unslop` | Cut AI tells from any prose |
 | `correct` | Find mistakes agents keep repeating; make each structurally impossible |
+| `no-prose` | Audit agent-facing prose, encode enforceable rules as checks, prune the rest by blinded ablation |
 | `blast-radius` | What could this change break beyond the diff — with proof |
 | `benchmark-checklist` | Vet a perf measurement before trusting it |
 | `show-me-your-work` | Reviewable decision trail (TSV log) for unattended runs |
@@ -131,6 +132,7 @@ Playbooks live under `skills/poteto-mode/playbooks/`: `shipping`, `babysit`, `au
 | `ketchup` / `ketchup-video` | Catch you up on what changed since your last message |
 | `technical-writing` | Diátaxis + Google-style + STE layered writing standard |
 | `sharpen` | Make a task deeper, not bigger; rewrite the prompt |
+| `reframe` | Learn the expert words for what you're building; get your description rewritten with them |
 </details>
 
 <details>
@@ -174,7 +176,7 @@ plugin.json                 # Agent Plugins compatibility manifest
 scripts/local_schedule.py     # launchd durability layer for unattended local runs
 scripts/                    # Probes, validator, router, local session adapter
 tests/                      # stdlib unit tests
-skills/                     # 62 skills (poteto-mode, swarm, principles, ...)
+skills/                     # 63 skills (poteto-mode, swarm, principles, ...)
   poteto-mode/playbooks/    # shipping, babysit, autopilot, fleet, ...
 agents/                     # poteto-agent, comment-sicko
 automations/benny/          # Slack triage + reproduce-and-fix automation pack
