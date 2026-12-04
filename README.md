@@ -1,5 +1,7 @@
 # devin-pstack
 
+<img src="assets/logo.png" width="120" alt="the poteto otter">
+
 Lauren Tan's [pstack](https://github.com/cursor/plugins/tree/main/pstack) engineering skills, re-derived for [Devin](https://devin.ai). Install once and every Devin session works in her style: deliberate sub-agents, unslopped prose, verified claims.
 
 Unofficial community port, not affiliated with Cognition or Cursor. [Changelog](CHANGELOG.md) · [Verification matrix](docs/harness/verification-matrix.md)
@@ -158,6 +160,7 @@ skills/                     # 62 skills (poteto-mode, swarm, principles, ...)
   poteto-mode/playbooks/    # shipping, babysit, autopilot, fleet, ...
 agents/                     # poteto-agent, comment-sicko
 automations/benny/          # Slack triage + reproduce-and-fix automation pack
+assets/logo.png             # otter eating a sweet potato
 docs/guide/                 # 10-part walkthrough
 docs/harness/               # adaptation tables + verification matrix
 ```
