@@ -1,10 +1,28 @@
-# devin-pstack
+<p align="center">
+  <img src="assets/logo.png" width="160" alt="devin-pstack — the poteto otter">
+</p>
 
-<img src="assets/logo.png" width="120" alt="the poteto otter">
+<h1 align="center">devin-pstack</h1>
 
-Lauren Tan's [pstack](https://github.com/cursor/plugins/tree/main/pstack) engineering skills, re-derived for [Devin](https://devin.ai). Install once and every Devin session works in her style: deliberate sub-agents, unslopped prose, verified claims.
+<p align="center">
+  <b>Lauren Tan's <a href="https://github.com/cursor/plugins/tree/main/pstack">pstack</a> engineering skills, re-derived for <a href="https://devin.ai">Devin</a>.</b><br>
+  <sub>Install once — every Devin session works in her style: deliberate sub-agents, unslopped prose, verified claims.</sub>
+</p>
 
-Unofficial community port, not affiliated with Cognition or Cursor. [Changelog](CHANGELOG.md) · [Verification matrix](docs/harness/verification-matrix.md)
+<p align="center">
+  <a href="https://github.com/Till3005/devin-pstack/releases"><img src="https://img.shields.io/github/v/release/Till3005/devin-pstack?display_name=tag&color=24292e" alt="release"></a>
+  <a href="https://github.com/Till3005/devin-pstack/actions/workflows/validate.yml"><img src="https://img.shields.io/github/actions/workflow/status/Till3005/devin-pstack/validate.yml?branch=main&label=validate" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="docs/harness/verification-matrix.md">Verification matrix</a>
+</p>
+
+<p align="center">
+  <i>Unofficial community port — not affiliated with Cognition or Cursor.</i>
+</p>
 
 ---
 
