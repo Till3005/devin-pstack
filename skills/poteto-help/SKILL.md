@@ -144,7 +144,7 @@ Principles are one-rule skills that `/poteto-mode` reads and cites in its replie
 | A new execution choice had no effect | The rule from `/setup-pstack` applies to new chats and new workers. Start one. |
 | Runs cost more than expected | See the cost paragraph under Get set up. |
 | A skill didn't load on its own | Only `/setup-pstack` loads from the user's words. The others load when the user types them or when `/poteto-mode` runs them, and it doesn't run every skill. |
-| Parallel agents overwrote each other | Give each agent its own worktree, or run them as Devin child sessions, which each get their own VM and checkout. |
+| Parallel agents overwrote each other | Give each agent its own worktree, or run them as Devin child sessions, which each get their own VM and checkout — a child session spends plan quota, so its mode needs your explicit approval first. |
 | An overnight run moved but finished nothing | a scheduled wake needs a check that can pass or fail, not a duration. See [guide page 7](../../docs/guide/07-overnight.md). |
 | The reply claims success from a green build | Ask for the real command, flow, stored value, or profile. That's the prove-it-works principle. |
 
