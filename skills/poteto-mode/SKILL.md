@@ -16,7 +16,7 @@ The Principles section below grounds every trigger. In your reply, name each pri
 The remaining triggers live only here:
 
 - First message → restate the user's goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Why`, and final report with the goal.
-- Starting any agent, whether a Devin child session or a same-VM subagent → the first line of its kickoff is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. The operator's rules live in skills that only load from a slash command, so they reach another agent no other way. Keep the rest of the kickoff to the goal and the task, plus this file's absolute path for a `poteto-agent` child.
+- Starting any agent → the first line of its kickoff carries the operator's rules, which live in skills that only load from a slash command and reach another agent no other way. For a same-VM or local subagent that shares this filesystem, that line is `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. For a cloud child session — a separate VM where local paths do not resolve and the plugin's presence is unverified — the brief inlines the essential `worker.md` rules or references a skill library the child can see, never a bare local path; `playbooks/cloud-free-workers.md`'s brief template is the proven shape. Keep the rest of the kickoff to the goal and the task, plus this file's absolute path for a `poteto-agent` child.
 - Context-limit warning → treat it as memory pressure, never as a deadline. Finish or park the current verifiable unit, write exact handoff state, then compress or delegate. Never reduce gates, evidence, or review quality because context is low.
 - A fork you could settle by running something → prototype it per `playbooks/prototype.md` instead of asking.
 - Code → name the data shape first. Across a function boundary → **architect**. Fan-out → **swarm**. Bakeoff → **arena**. Contested design → **interrogate**.
@@ -110,7 +110,7 @@ The `lite` cloud mode is an exception. It runs only for trivial mechanical edits
 
 **Isolation.** Cloud children already have separate VMs and checkouts. Local writers never share one checkout. Give each writer a git worktree, a private output directory, or a read-only brief. Instructions alone are not isolation.
 
-**Kickoff content.** Every brief stands alone: goal, scope, repo, output location, lane, verification method, and result contract. A `poteto-agent` brief opens with `Read <path>/worker.md before anything else.` (see Non-negotiables) and this skill's absolute path.
+**Kickoff content.** Every brief stands alone: goal, scope, repo, output location, lane, verification method, and result contract. The first line is lane-conditional (see Non-negotiables): a local `poteto-agent` brief opens with `Read <path>/worker.md before anything else.` and this skill's absolute path, while a cloud child brief inlines the essential worker rules or references a skill library the child can see, never a bare local path.
 
 You own every subagent's work. Review the diff and write your own summary. A second opinion is the same prompt in a different cloud mode, local profile, or lane when the cost is justified.
 

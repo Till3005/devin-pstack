@@ -56,7 +56,7 @@ An opt-in worker substrate under `local-full`, not a lane and never an automatic
 
 Blocked is reserved for physical impossibilities and cloud-resident resources. If the declared capabilities hit one, stop before spawning. Report the capability, missing lane, and next unlock. Do not spawn a partial swarm whose result will look like full coverage.
 
-A caller without spawn capability — such as a child session, where `run_subagent` is absent — cannot fan out. It simulates the swarm serially, running each brief itself under the same result contract, and says so in the report.
+Spawn capability is lane-defined, not a fixed tool check: `run_subagent` is absent on every cloud surface including the spawning parent, and a cloud session fans out with `devin_session_create` or `devin_session_interact` (nested creates verified). A caller whose lane gives it no spawn primitive, such as a local caller without `run_subagent`, cannot fan out. It simulates the swarm serially, running each brief itself under the same result contract, and says so in the report.
 
 ## Phase C: Fan out
 
@@ -68,6 +68,8 @@ Spawn all workers as close to simultaneously as the lane allows. Every brief sta
 4. Repo, branch, worktree, or output directory.
 5. Verification method.
 6. Result contract: `PASS`, `ISSUES`, or `BLOCKED`, with evidence.
+
+A cloud child brief adds the three warnings `../poteto-mode/playbooks/cloud-free-workers.md` verifies: `gh` is unauthenticated inside a cloud session so `git_*` tools are the sole forge; the event stream truncates message text at 4000 chars, so the result contract budgets ~3900 or loses its tail to `truncated: true`; and a stalled interactive permission grant reads as a hang, not a completion, so the worker records the pending grant and moves on.
 
 A worker that can prove a defect reports `ISSUES` and lists every issue it can prove, not only the first. If a worker drops out, proceed with N-1 and note it.
 
