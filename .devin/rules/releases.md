@@ -44,3 +44,10 @@ in the release act.
 
 That is the whole machine. If a step does not serve a downstream user,
 delete it.
+
+## The human gate
+
+Triggers justify a release; they never execute one. The human reviews the
+changelog entry and diff summary and says yes before any tag is pushed.
+An agent that fires a release on trigger evidence alone has exceeded its
+authority, no matter how clear the trigger.
