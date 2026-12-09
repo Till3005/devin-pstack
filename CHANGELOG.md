@@ -1,6 +1,24 @@
 # Changelog
 All notable changes to this port. Since 1.0.0, versioning follows the port rather than upstream pstack; older entries retain their upstream-tracking `+devin.N` names.
 
+## [1.6.0]
+
+Upstream sync plus a deep Devin-adaptation pass — skill text now matches verified Devin behavior.
+
+### Added
+- `no-prose` skill: audit agent-facing prose, replace enforceable rules with code/lints/tests, prune the rest by blinded ablation (upstream port)
+- eval playbook: preregistration, deterministic-first grading, position/verbosity bias controls, contamination checks, intention-to-treat reporting (upstream methodology merge)
+
+### Fixed
+- Cloud merge hole: shipping and autopilot playbooks no longer imply cloud agents can merge — `gh` is unauthenticated in cloud and no `git_*` merge primitive exists; merges route to the human or an authenticated-gh lane (previously an agent could reach for `git_close_pr` and destroy a PR)
+- `worker.md` first-line rule is lane-conditional: cloud child briefs never carry bare local paths; load-bearing rules enumerated; free-fleet carve-out explicit
+- Cloud brief contracts in swarm/arena/interrogate now carry the three verified warnings: 4000-char transcript cap, gh-unauthenticated, permission-pending boundary
+- `opening-a-pr` warns `git_create_pr` requires the hidden `author_user_id` param
+- `control-ui` names the real cloud browser tools; `testing_agent` flagged mode-dependent
+- `session-pickup` and `recall` sanction reading cloud sessions from the local lane via `cloud_session.py`
+- autopilot orphan "root agent's store" reference replaced with verified stores (`memory_sync`, shared files)
+- swarm spawn-capability definition corrected per lane; assorted UNPROVEN labels where probing is incomplete
+
 ## [1.5.0]
 
 Fleet orchestration capability arc, production-proven, plus a plugin-contract fix.
