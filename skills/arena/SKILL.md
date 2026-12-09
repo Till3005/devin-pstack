@@ -48,7 +48,7 @@ Blocked is reserved for physical impossibilities. Local isolation is real (workt
 
 ## Phase C: Fan out
 
-Spawn all candidates as close to simultaneously as the lane allows. Each brief includes the task, shared grounding, lane, output path, verification method, and instructions to produce the artifact plus a short rationale naming alternatives it considered and rejected. A cloud candidate brief adds the three warnings `../poteto-mode/playbooks/cloud-free-workers.md` verifies: `gh` is unauthenticated so `git_*` tools are the sole forge, report text stays under the 4000-char event cap or its tail is cut, and a stalled interactive permission grant is recorded and passed, never waited on.
+Spawn all candidates as close to simultaneously as the lane allows. Each brief includes the task, shared grounding, lane, output path, verification method, and instructions to produce the artifact plus a short rationale naming alternatives it considered and rejected. A cloud candidate brief adds the three warnings `../poteto-mode/playbooks/cloud-free-workers.md` verifies: `gh` is unauthenticated so `git_*` tools are the sole forge, report text stays under the 4000-char (`truncated: true`, budget ~3900) event cap or its tail is cut, and a stalled interactive permission grant is recorded and passed, never waited on.
 
 If a candidate produces no output, proceed with N-1 and note the dropout.
 

@@ -31,7 +31,7 @@ Spawn every adversary as a plain worker in the selected lane, as close to simult
 
 > Break this change. Prove each finding with a run against the real code, such as a failing test, a repro script, or command output that shows the wrong behavior. For a design or plan, run a prototype or probe the current tree. Keep repros in your own worktree. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run. That covers style, naming, structure, and risks that need a future change to matter. No findings is a valid result.
 
-A cloud adversary brief also carries the three warnings `../poteto-mode/playbooks/cloud-free-workers.md` verifies: `gh` is unauthenticated so `git_*` tools are the sole forge, report text stays under the 4000-char event cap or its tail is cut, and a stalled interactive permission grant is recorded and passed, never waited on.
+A cloud adversary brief also carries the three warnings `../poteto-mode/playbooks/cloud-free-workers.md` verifies: `gh` is unauthenticated so `git_*` tools are the sole forge, report text stays under the 4000-char (`truncated: true`, budget ~3900) event cap or its tail is cut, and a stalled interactive permission grant is recorded and passed, never waited on.
 
 ## Verify
 
