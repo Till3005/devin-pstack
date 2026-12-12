@@ -1,0 +1,12 @@
+# Upstream pin for devin-pstack — read by scripts/check_upstream.py.
+#
+# `commit`/`version` mark where the port's full base ends. `selective`
+# lists later upstream work that was already ported out of order, so it
+# is not counted as unported drift. Bump commit/version only inside a
+# sync PR, after porting every upstream change up to the new commit.
+repo: cursor/plugins
+path: pstack
+commit: e58dd043600587dbaf58ba315e7f2b38373eeb43
+version: 0.15.44
+selective: reframe skill; statechart Lean-4 toolchain; no-prose skill; eval playbook controls
+note: Base is pstack 0.15.44 (upstream e58dd04). The selective entries came from later upstream commits in the 0.15.47-0.15.51 range; exact source commits were not recorded, so treat those skills as partially synced. Upstream head is past the pin; run scripts/check_upstream.py for the live drift report.
