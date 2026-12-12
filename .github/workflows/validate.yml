@@ -18,3 +18,55 @@ jobs:
         run: python3 -m unittest discover -s tests -v
       - name: Validate plugin contract
         run: python3 scripts/validate_plugin.py
+
+  # Matches the `git diff --check` gate CONTRIBUTING.md and
+  # .devin/rules/development.md ask contributors to run locally.
+  whitespace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history so the base ref and merge base resolve.
+          fetch-depth: 0
+      - name: git diff --check
+        run: |
+          set -e
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            range="origin/${{ github.base_ref }}...HEAD"
+          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            range="${{ github.event.before }}..HEAD"
+          else
+            # New branch or tag push: compare against the default branch.
+            range="origin/${{ github.event.repository.default_branch }}...HEAD"
+          fi
+          git diff --check "$range"
+
+  watch-pr-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Node >= 22.18 runs .ts directly under --test (type stripping).
+          node-version: '22'
+      - name: watch-pr tests
+        working-directory: skills/poteto-mode/scripts/watch-pr
+        run: npm test
+
+  statechart-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install statechart test deps
+        working-directory: skills/statechart/scripts
+        run: npm ci
+      - name: statechart tests
+        working-directory: skills/statechart/scripts
+        run: npm test
+        # TLC-backed tests self-skip without TLA2TOOLS (a pinned
+        # tla2tools.jar download) and Lean-backed tests self-skip without
+        # LEAN_SYSROOT. Both are heavy external toolchains kept out of CI
+        # deliberately; the suites gate everything else.
