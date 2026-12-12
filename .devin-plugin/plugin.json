@@ -1,6 +1,6 @@
 {
   "name": "devin-pstack",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "if you want to go fast, go deep first. Lauren Tan's pstack agent style, deeply adapted for Devin Desktop — rigorous engineering workflows you can parallelize with confidence.",
   "author": {
     "name": "Lauren Tan (poteto), Devin port by Till3005"

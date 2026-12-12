@@ -1,6 +1,27 @@
 # Changelog
 All notable changes to this port. Since 1.0.0, versioning follows the port rather than upstream pstack; older entries retain their upstream-tracking `+devin.N` names.
 
+## [1.7.0]
+
+Lifecycle hooks arc, live-verified in real runtime sessions, plus the event-level evidence layer, native-primitive playbook modernization, and the upstream-sync/runtime-drift machine.
+
+### Added
+- Sticky poteto-mode routing via lifecycle hooks (UserPromptSubmit/PostCompaction/SessionStart): activates on `/poteto-mode` mention, re-injects on later substantive turns and after compaction, `/poteto-mode off` opt-out, per-session sha256-named state in `$PLUGIN_DATA/sessions` with 30-day TTL (#18)
+- Opt-in repo guard hook (PreToolUse/Stop): `.devin/pstack-guard.json` walk-up discovery with `.git` boundary, verify-gated `git commit` interception with the output tail as block reason, dirty-tree stop reminder, fail-open throughout (#22)
+- Secret redaction hook (PostToolUse): `updatedToolOutput` rewrites tool results before the model sees them — PEM blocks, AWS/GitHub/GitLab/Slack/Google/Stripe/OpenAI/Anthropic/age/npm/PyPI tokens, JWTs, authorization headers, credential-named assignments; credential-context gating keeps the negative corpus at zero false positives (#25)
+- Event-level evidence layer in the local session adapter: `tool_call_state` (typed inputs/outputs/diffs/exit codes/timing), `message_nodes` parent chains, subagent lineage, optional ATIF exports — powering recall, eval, automate-me, show-me-your-work, session-pickup, reflect (#24)
+- `scripts/check_devin_runtime.py`: runtime drift probe grading the Devin hook contract VERIFIED/UNKNOWN/DRIFT (#20)
+- Upstream pin file, drift checker, and weekly upstream-sync workflow (#17); harness-residual vocabulary scanner in the validator covering shipped files including `scripts/` (#16)
+- Playbook adoption of native primitives: `/goal` as the zero-install session-scoped wake mechanism, `/fork` + `/steps`/`/revert` for matched eval/arena arms, `/handoff` lane bridging, paired `--sandbox` + autonomous permission mode in `local_schedule.py` with documented headless edit/write limits (#23)
+- CI gates for `git diff --check` and the TypeScript suites (#14)
+- `docs/comparison-devin-ports.md`: evidence-cited comparison across the devin-port landscape (8187c43, errata 3b80bc4); `docs/harness/live-fire-validation.md`: the artifact-first hook-verification method and its traps
+
+### Fixed
+- Plugin-enable and config-key drift defects flagged by the capability audit, including the benny mechanism, `setup-pstack` undocumented assertions, and a dead CLI auth/config key (#21)
+- Five audit-found defects: Devin Review triage, plugin key, stale counts, dead devlog, autopilot claim (#15)
+- Release human gate encoded: triggers justify, never execute (2b226eb)
+- Live verification of all three hooks completed: routing fires with the documented stdin shape and activates in natural interactive sessions (state files hash-correlated to session ids); the guard intercepts a failing-verify commit end-to-end so no commit lands; redaction removes secrets before plaintext enters the transcript. PostCompaction injection remains unit-covered but doc-unverified — the one standing unknown, disclosed in README
+
 ## [1.6.0]
 
 Upstream sync plus a deep Devin-adaptation pass — skill text now matches verified Devin behavior.
