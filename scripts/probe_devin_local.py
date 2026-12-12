@@ -154,7 +154,7 @@ def probe_sessions_db() -> dict:
             rows = db.execute("select name from sqlite_master where type='table' order by name").fetchall()
             tables = [r[0] for r in rows]
             result['tables'] = tables
-            for table in ('sessions', 'message_nodes', 'message_search', 'tool_call_state', 'subagent_heads'):
+            for table in ('sessions', 'message_nodes', 'message_search', 'tool_call_state', 'subagent_heads', 'live_row_times', 'session_window_tools'):
                 if table in tables:
                     result['key_columns'][table] = table_columns(db, table)
                     try:

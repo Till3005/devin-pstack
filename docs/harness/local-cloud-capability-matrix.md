@@ -15,7 +15,7 @@ python3 scripts/local_schedule.py probe
 | Isolation | VM per child | Worktree default; seatbelt sandbox or Docker when stronger isolation is needed |
 | Parallel fan-out | Yes, large | Yes, sized to the machine |
 | Worker resume | Yes | Foreground resume for live subagents |
-| Inspect worker events | Cloud events API | `read_subagent` results + read-only local session database |
+| Inspect worker events | Cloud events API | `read_subagent` results + event-level local session database (typed tool calls, diffs, exit codes, timing) |
 | Cross-platform fleet | Yes, machine types and outposts | macOS native + Linux lanes in Docker; Windows is a stated coverage gap |
 | Agent modes / models | `devin_mode` modes | Local subagent profiles; never pass `devin_mode` locally |
 | Durable scheduling | `devin_reminder_manage` | launchd jobs running `caffeinate devin -r <session> -p`, while the Mac is awake |
@@ -53,5 +53,5 @@ A skill chooses the lane before naming tools in a worker brief. A local session 
 | Docker | 29.5.2 running; Linux execution verified; `/tmp` is not shared — mount workspace paths |
 | launchd lifecycle | install/list/remove verified end to end |
 | Parallel subagent fan-out | verified live with per-writer output isolation |
-| Session database | schema-probed; tables include `sessions`, `message_nodes`, `message_search`, `tool_call_state`, `subagent_heads` |
+| Session database | schema-probed; tables include `sessions`, `message_nodes`, `message_search`, `tool_call_state`, `subagent_heads`, `live_row_times`, `session_window_tools`; event-level exploit documented in `sessions-db-evidence-map.md` |
 | CLI auth | authenticates with `HTTPS_PROXY` on proxy-dependent machines; headless verified end-to-end on the free SWE-2.1 family |
