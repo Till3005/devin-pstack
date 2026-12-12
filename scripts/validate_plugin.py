@@ -140,8 +140,6 @@ def validate_skills(errors: list[str], warnings: list[str]) -> None:
             errors.append(f'{rel(path)} frontmatter name {name!r} does not match folder {path.parent.name!r}')
         if not data.get('description'):
             errors.append(f'{rel(path)} missing frontmatter description')
-        if 'disable-model-invocation' in data:
-            errors.append(f'{rel(path)} uses disable-model-invocation, which makes Devin skills unreachable')
         if len(data.get('description', '')) > 1024:
             warnings.append(f'{rel(path)} has a very long description')
 
@@ -163,6 +161,133 @@ def validate_agents(errors: list[str], warnings: list[str]) -> None:
         unknown = sorted(set(data) - AGENT_ALLOWED_FIELDS)
         if unknown:
             warnings.append(f'{rel(path)} has undocumented agent frontmatter fields: {", ".join(unknown)}')
+
+
+# Harness-residual vocabulary: tokens that prove a shipped file still speaks a
+# source-harness dialect (Cursor, Claude Code) instead of Devin. Patterns are
+# compiled per token so false-positive shapes — endCursor pagination fields,
+# Lean recursors, caret cursors, loop-check paths — stay silent.
+CURSOR_VOCABULARY_TOKENS = {
+    'subagent_type': re.compile(r'subagent_type'),
+    'disable-model-invocation': re.compile(r'disable-model-invocation'),
+    '.cursor': re.compile(r'\.cursor'),
+    '.claude/': re.compile(r'\.claude/'),
+    'cursor-team-kit': re.compile(r'cursor-team-kit'),
+    'claude-opus': re.compile(r'claude-opus'),
+    'claude-sonnet': re.compile(r'claude-sonnet'),
+    'claude-haiku': re.compile(r'claude-haiku'),
+    '.mdc': re.compile(r'\.mdc\b'),
+    '/loop': re.compile(r'/loop(?![\w-])'),
+    'api2.cursor.sh': re.compile(r'api2\.cursor\.sh'),
+    'CURSOR_AUTOMATION_ID': re.compile(r'CURSOR_AUTOMATION_ID'),
+    'cursor_automation_id': re.compile(r'cursor_automation_id'),
+    'AskQuestion': re.compile(r'\bAskQuestion\b'),
+    'run_in_background': re.compile(r'\brun_in_background\b'),
+}
+VOCABULARY_SCAN_ROOTS = ('skills', 'agents', 'automations')
+# Fail-closed both ways: every entry must resolve to exactly one finding. An
+# entry matching nothing is stale and an entry matching several findings is
+# ambiguous — both fail, so an allowance can never hide a new occurrence.
+VOCABULARY_ALLOWANCES = [
+    {'path': 'skills/automate-me/SKILL.md', 'token': 'disable-model-invocation',
+     'rationale': 'instructs authors never to set the flag; documents the ban itself'},
+    {'path': 'skills/setup-pstack/SKILL.md', 'token': 'claude-opus',
+     'rationale': 'migration guide names a real frontier slug a legacy config may carry'},
+    {'path': 'skills/poteto-mode/scripts/worktree-audit.sh', 'token': '.cursor',
+     'rationale': 'deliberate transcript fallback for worktrees also opened in Cursor'},
+    {'path': 'skills/poteto-mode/scripts/watch-pr/github.ts', 'token': 'CURSOR_AUTOMATION_ID',
+     'rationale': 'matches the marker Cursor bugbot embeds in PR review comments'},
+    {'path': 'skills/poteto-mode/scripts/watch-pr/github.ts', 'token': 'cursor_automation_id',
+     'rationale': 'same bugbot detection block; lowercase body token'},
+    {'path': 'skills/poteto-mode/scripts/watch-pr/github.test.ts', 'token': 'CURSOR_AUTOMATION_ID',
+     'rationale': 'fixture feeding a real bugbot marker through the detector'},
+]
+
+
+def vocabulary_scan_files(root: Path) -> list[Path]:
+    files: list[Path] = []
+    for name in VOCABULARY_SCAN_ROOTS:
+        base = root / name
+        if not base.is_dir():
+            continue
+        # Symlinked files resolve outside the scan roots (shared scripts live at
+        # repo-root scripts/); the canonical copy is scanned wherever it lives.
+        files.extend(p for p in base.rglob('*') if p.is_file() and not p.is_symlink())
+    return sorted(files)
+
+
+def scan_cursor_vocabulary(root: Path) -> list[tuple[str, int, str]]:
+    findings: list[tuple[str, int, str]] = []
+    for path in vocabulary_scan_files(root):
+        try:
+            text = read(path)
+        except (OSError, UnicodeDecodeError):
+            continue
+        if '\0' in text:
+            continue
+        relpath = str(path.relative_to(root))
+        for number, line in enumerate(text.splitlines(), start=1):
+            for token, pattern in CURSOR_VOCABULARY_TOKENS.items():
+                if pattern.search(line):
+                    findings.append((relpath, number, token))
+    return findings
+
+
+def is_vocabulary_scan_path(relpath: str) -> bool:
+    if '\\' in relpath or re.search(r'[*?\[\]{}!]', relpath):
+        return False
+    parts = relpath.split('/')
+    if any(part in ('', '.', '..') for part in parts):
+        return False
+    return parts[0] in VOCABULARY_SCAN_ROOTS
+
+
+def check_cursor_vocabulary(root: Path, allowances: list) -> list[str]:
+    """Return errors for residual vocabulary findings and malformed allowances."""
+    errors: list[str] = []
+    valid: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    for index, allowance in enumerate(allowances):
+        label = f'vocabulary allowance {index}'
+        if not isinstance(allowance, dict) or set(allowance) != {'path', 'token', 'rationale'}:
+            errors.append(f'{label} requires exactly path, token, and rationale')
+            continue
+        path, token, rationale = allowance['path'], allowance['token'], allowance['rationale']
+        if not isinstance(path, str) or not is_vocabulary_scan_path(path):
+            errors.append(f'{label} path {path!r} is not an exact scanned path')
+            continue
+        if token not in CURSOR_VOCABULARY_TOKENS:
+            errors.append(f'{label} has unknown token {token!r}')
+            continue
+        if not isinstance(rationale, str) or rationale != rationale.strip() or not rationale:
+            errors.append(f'{label} requires a non-empty trimmed rationale')
+            continue
+        key = (path, token)
+        if key in seen:
+            errors.append(f'{label} duplicates {path}:{token}')
+            continue
+        seen.add(key)
+        valid.append(allowance)
+
+    findings = scan_cursor_vocabulary(root)
+    resolved: set[tuple[str, int]] = set()
+    for allowance in valid:
+        matches = [(path, number) for path, number, token in findings
+                   if path == allowance['path'] and token == allowance['token']]
+        if not matches:
+            errors.append(f"stale vocabulary allowance {allowance['path']}:{allowance['token']} matches no finding")
+        elif len(matches) > 1:
+            errors.append(f"ambiguous vocabulary allowance {allowance['path']}:{allowance['token']} matches {len(matches)} findings")
+        else:
+            resolved.add(matches[0])
+    for path, number, token in findings:
+        if (path, number) not in resolved:
+            errors.append(f'{path}:{number}: harness-residual token {token!r}')
+    return errors
+
+
+def validate_cursor_vocabulary(errors: list[str]) -> None:
+    errors.extend(check_cursor_vocabulary(ROOT, VOCABULARY_ALLOWANCES))
 
 
 def validate_markdown_links(errors: list[str]) -> None:
@@ -364,6 +489,7 @@ def main() -> int:
     validate_cloud_reference_routing(errors, warnings)
     validate_context_pressure(errors)
     validate_never_loading_paths(errors)
+    validate_cursor_vocabulary(errors)
     validate_secrets(errors)
     result = {
         'ok': not errors,
