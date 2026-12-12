@@ -35,6 +35,18 @@
       ]
     }
   ],
+  "PostToolUse": [
+    {
+      "matcher": "^(read|notebook_read|exec|get_output|write_to_process|grep|webfetch|mcp_read_resource|mcp_call_tool|mcp__.*)$",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node \"${DEVIN_PLUGIN_ROOT}/scripts/hooks/pstack-redact.mjs\"",
+          "timeout": 10
+        }
+      ]
+    }
+  ],
   "PreToolUse": [
     {
       "matcher": "^(exec|write_to_process)$",

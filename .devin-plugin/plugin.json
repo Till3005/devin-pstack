@@ -16,5 +16,6 @@
     "agent-style",
     "subagents",
     "unslop"
-  ]
+  ],
+  "logo": "assets/logo.png"
 }

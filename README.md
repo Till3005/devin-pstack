@@ -103,6 +103,16 @@ Verify any local install: `devin skills list | grep swarm` and `bash scripts/ins
 - **Matching:** `git commit` is detected as a shell command segment, not a substring — `echo "git commit"` passes while `git -C x commit`, `sudo git commit`, and `sh -c "git commit"` are caught. Aliases (`git ci`), helper scripts, and option-bearing wrappers (`xargs`, `nice`) are not detected — this gates the normal commit path, it is not a sandbox.
 - **Same fail-open caveat as the routing hook:** any internal error exits 0 silently. It is a guardrail for honest work, not a security boundary.
 
+## Secret redaction (on by default)
+
+`hooks.json` registers `scripts/hooks/pstack-redact.mjs` on `PostToolUse` for the tools that surface externally-sourced text (`read`, `exec`, `get_output`, `write_to_process`, `notebook_read`, `grep`, `webfetch`, `mcp_read_resource`, `mcp_call_tool`, `mcp__*`). When a tool result contains high-confidence secret shapes, the hook emits `hookSpecificOutput.updatedToolOutput` — the runtime replaces the result before the model reads it, so the secret never enters context, transcripts, or downstream tool calls. The model sees `KEY=[redacted by devin-pstack]` where the value was.
+
+- **What it catches:** PEM private-key blocks, AWS `AKIA`/`ASIA` key IDs, GitHub/GitLab/Slack/Google/Stripe/OpenAI/Anthropic/age/npm/PyPI tokens, JWTs, `Authorization: Bearer|Basic` headers, and `KEY=value`/`key: "value"` assignments whose key names a credential (`SECRET|TOKEN|PASSWORD|CREDENTIAL|*_key` compounds, camelCase included). Generic long base64/hex values only count inside credential-ish file contexts (`.env`, `*.pem`, `~/.aws/*`, `~/.ssh/*`, …).
+- **Precision over recall, on purpose:** values that look like code (`process.env.X`, `computeFallback()`), placeholders (`your-secret-here`), paths, URLs, public keys, and short or single-alphabet values pass through. A missed secret is the pre-hook status quo; a false positive corrupts content the model needed. The negative corpus in `tests/test_pstack_redact.py` holds the false-positive rate at zero on realistic source, config, and prose; the scan of a 1MB non-secret result measures ~15ms.
+- **Opt out** in the same user config as routing, `~/.config/devin/devin-pstack.json`: `{"version": 1, "redaction": false}` (or `"redaction": "off"`). Redaction only protects — it never blocks output — so default-on is the right default.
+- **Same fail-open caveat:** any internal error exits 0 and the model sees the unredacted result, identical to the hook not running. Redaction counts go to hook stderr (`devin-pstack redact: N redaction(s) in <tool> output [pattern=n, …]`).
+- **Contract note:** `updatedToolOutput` is announced in the Devin changelog (`v3000.11.228`, "PostToolUse hooks can replace a tool result before the model reads it") but does not yet appear in the lifecycle reference page; the `tool_response`-shaped replacement form is verified by the runtime's own enum (`ClaudeHookSpecificOutput::PostToolUse`) and a third-party spike. If a future runtime drops it, the hook's output is ignored harmlessly.
+
 ## What's inside
 
 **63 skills + 2 subagent profiles + 25 playbooks** — skills in `skills/`, profiles in `agents/`, playbooks under `skills/poteto-mode/playbooks/` — grouped by what they do for you:
@@ -196,6 +206,7 @@ Each is a skill that fires at the moment its judgment applies — e.g. `laziness
 - ✅ In-session fan-out smoke-tested live: a read-only subagent verified plugin structure end-to-end in a Desktop session with zero setup.
 - ✅ Sticky-routing hook verified mechanically: the full state machine (activation → later-turn reinjection → compaction → opt-out) exercised against the shipped `.mjs` under Node. Live-session verification inside a real Desktop session is a documented follow-up.
 - ✅ Repo-guard hook verified mechanically: opt-in discovery (walk-up, `.git` boundary), commit-command matching precision, block/pass/pass-through decisions, the Stop reminder, and fail-open behavior exercised against the shipped `.mjs` under Node. Live-session verification is the same documented follow-up.
+- ✅ Redaction hook verified mechanically: the `updatedToolOutput` contract roundtrip, per-pattern precision (positive and negative corpora), credential-context gating, opt-out config, fail-open paths, and a sub-budget 1MB non-secret scan exercised against the shipped `.mjs` under Node. Live-session verification is the same documented follow-up.
 - ⚠️ The launchd scheduler is implemented and probed but has not run a live overnight job yet; CLI auth is the one-time activation prerequisite, and unattended modes degrade gracefully without it.
 - ⚠️ Background subagent permission behavior is documented from Devin docs but still needs a live foreground/background matrix on each installation.
 - ⚠️ The `benny` automation pack is documented and lane-gated but has not run a live Slack trigger yet.
@@ -205,8 +216,8 @@ Each is a skill that fires at the moment its judgment applies — e.g. `laziness
 ```text
 .devin-plugin/plugin.json   # Native Devin plugin manifest
 plugin.json                 # Agent Plugins compatibility manifest
-hooks.json                  # Sticky routing + opt-in repo guard (lifecycle hooks)
-scripts/hooks/              # pstack-routing.mjs, pstack-guard.mjs — dependency-free Node hooks
+hooks.json                  # Sticky routing + opt-in repo guard + secret redaction (lifecycle hooks)
+scripts/hooks/              # pstack-routing.mjs, pstack-guard.mjs, pstack-redact.mjs — dependency-free Node hooks
 scripts/local_schedule.py     # launchd durability layer for unattended local runs
 scripts/                    # Probes, validator, router, local session adapter
 tests/                      # stdlib unit tests
