@@ -225,7 +225,7 @@ def validate_lane_names(errors: list[str]) -> None:
             files.extend(sorted(root.rglob('*.md')))
     for path in files:
         relpath = rel(path)
-        if relpath in LANE_HISTORY_ALLOWLIST or relpath.startswith('docs/devlog/'):
+        if relpath in LANE_HISTORY_ALLOWLIST:
             continue
         if relpath.endswith('execution-router.md'):
             continue  # negations of retired lanes are intentional there
@@ -313,7 +313,7 @@ def validate_never_loading_paths(errors: list[str]) -> None:
         files = [base] if base.is_file() else sorted(base.rglob('*.md')) if base.is_dir() else []
         for path in files:
             relpath = rel(path)
-            if relpath in LANE_HISTORY_ALLOWLIST or relpath.startswith('docs/devlog/'):
+            if relpath in LANE_HISTORY_ALLOWLIST:
                 continue
             try:
                 text = read(path)

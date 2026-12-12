@@ -329,6 +329,73 @@ it("annotates Bugbot threads with distinct review-pass counts", () => {
   expect(threads.map((thread) => thread.bugbotReviewPasses)).toEqual([3, 3]);
 });
 
+it("classifies Devin Review and Devin app threads as bot threads", () => {
+  const response = {
+    data: {
+      repository: {
+        pullRequest: {
+          reviewThreads: {
+            pageInfo: { hasNextPage: false, endCursor: null },
+            nodes: [
+              {
+                id: "devin-review",
+                isResolved: false,
+                comments: {
+                  nodes: [
+                    {
+                      body: "**Devin Review** found 1 finding. [View findings in Devin Review](https://app.devin.ai/review/o/r/pull/1)",
+                      createdAt: "now",
+                      path: "a.ts",
+                      line: 2,
+                      author: { login: "devin-ai-integration[bot]" },
+                    },
+                  ],
+                },
+              },
+              {
+                id: "devin-session-note",
+                isResolved: false,
+                comments: {
+                  nodes: [
+                    {
+                      body: "Pushed a fix for the failing check.",
+                      createdAt: "now",
+                      path: "b.ts",
+                      line: 4,
+                      author: { login: "devin-ai-integration[bot]" },
+                    },
+                  ],
+                },
+              },
+              {
+                id: "human",
+                isResolved: false,
+                comments: {
+                  nodes: [
+                    {
+                      body: "Devin Review flagged this, please fix",
+                      createdAt: "now",
+                      path: "a.ts",
+                      line: 9,
+                      author: { login: "till3005" },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      },
+    },
+  };
+  const threads = buildReviewThreads(parseReviewThreadPage(response).threads);
+  expect(threads.map((thread) => thread.isBugbot)).toEqual([
+    true,
+    true,
+    false,
+  ]);
+});
+
 describe("review thread pagination", () => {
   const thread = (id: string, resolved = false) => ({
     id,
