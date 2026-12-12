@@ -73,6 +73,15 @@ Verify any local install: `devin skills list | grep swarm` and `bash scripts/ins
 | "babysit PR 123" | The babysit playbook (inside `/poteto-mode`): gh polling in the open turn, launchd watching unattended |
 | `/ketchup` | Plain-words recap of what changed since you last looked |
 
+## Sticky routing
+
+`hooks.json` at the repo root registers a small command hook (`scripts/hooks/pstack-routing.mjs`, dependency-free Node) on `UserPromptSubmit`, `PostCompaction`, and `SessionStart`. It makes `/poteto-mode` sticky: once you invoke it — as `/poteto-mode` or `/devin-pstack:poteto-mode`, both install layouts work — the hook re-injects a short "poteto-mode is active" reminder on later substantive turns and after context compaction, so the mode survives instead of silently falling off.
+
+- **Opt out** with `/poteto-mode off` (or "stop poteto-mode") — routing stays off until you invoke it again. Casual turns ("thanks", "ok") never trigger reinjection.
+- **State** lives in `$PLUGIN_DATA/sessions` when the runtime provides it, else `~/.local/share/devin/devin-pstack/sessions` (`%APPDATA%\devin\devin-pstack\sessions` on Windows): one hashed mode-0600 file per session, 30-day TTL cleanup.
+- **Configure or disable** in `~/.config/devin/devin-pstack.json`: `{"version": 1, "routingMode": "manual-sticky"}` (default), `"auto"` (auto-activates on substantive prompts), or `"off"` (hook emits nothing).
+- **Caveat:** plugin hooks are best-effort and fail open — if the hook errors, the session simply continues without reinjection. Don't rely on it for hard guardrails.
+
 ## What's inside
 
 **63 skills + 2 subagent profiles + 25 playbooks** — skills in `skills/`, profiles in `agents/`, playbooks under `skills/poteto-mode/playbooks/` — grouped by what they do for you:
@@ -164,6 +173,7 @@ Each is a skill that fires at the moment its judgment applies — e.g. `laziness
 - ✅ Unit tests cover the execution router and local session memory adapter. CI runs them on every push and pull request.
 - ✅ The local session adapter was smoke-tested against a real Desktop `sessions.db` schema and stayed inside the requested workspace.
 - ✅ In-session fan-out smoke-tested live: a read-only subagent verified plugin structure end-to-end in a Desktop session with zero setup.
+- ✅ Sticky-routing hook verified mechanically: the full state machine (activation → later-turn reinjection → compaction → opt-out) exercised against the shipped `.mjs` under Node. Live-session verification inside a real Desktop session is a documented follow-up.
 - ⚠️ The launchd scheduler is implemented and probed but has not run a live overnight job yet; CLI auth is the one-time activation prerequisite, and unattended modes degrade gracefully without it.
 - ⚠️ Background subagent permission behavior is documented from Devin docs but still needs a live foreground/background matrix on each installation.
 - ⚠️ The `benny` automation pack is documented and lane-gated but has not run a live Slack trigger yet.
@@ -173,6 +183,8 @@ Each is a skill that fires at the moment its judgment applies — e.g. `laziness
 ```text
 .devin-plugin/plugin.json   # Native Devin plugin manifest
 plugin.json                 # Agent Plugins compatibility manifest
+hooks.json                  # Sticky poteto-mode routing (lifecycle hooks)
+scripts/hooks/              # pstack-routing.mjs — dependency-free Node hook entry
 scripts/local_schedule.py     # launchd durability layer for unattended local runs
 scripts/                    # Probes, validator, router, local session adapter
 tests/                      # stdlib unit tests
