@@ -104,7 +104,7 @@ Mode-independent cloud facts: `devin_session_interact` lets any session get, mes
 
 Local execution uses profiles because `run_subagent` takes `profile` plus task and background fields — there is no `devin_mode` and no model flag on the call itself. The model-selection chain that actually exists in this CLI:
 
-- A profile's own `model:` frontmatter field pins its model. Profiles under `~/.config/devin/agents/` parse `model`, `allowed-tools`, and `permissions`.
+- A profile's own `model:` frontmatter field pins its model. Profiles under `~/.config/devin/agents/` parse `model` and `allowed-tools`.
 - `agent.subagent_model` in `~/.config/devin/config.json` sets the session-wide default for profiles without `model:`. Do not write it for the user — it retargets every subagent in every session, not just pstack roles.
 - `subagent_general` is the built-in profile that follows the parent model.
 

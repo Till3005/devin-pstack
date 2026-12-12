@@ -34,17 +34,15 @@ If this file is already being read from the target destination, treat the copy a
 
 Install devin-pstack for the target repository's Devin sessions (`manage_plugin` with `plugin_url=github.com/Till3005/devin-pstack`, account scope as the user prefers).
 
-Merge this entry into the existing JSON or JSONC:
+Merge this entry into the target repository's `.devin/config.json` (JSON or JSONC; create the file when it is absent):
 
 ```json
 {
-	"plugins": {
-		"devin-pstack": { "enabled": true }
-	}
+	"requiredPlugins": ["Till3005/devin-pstack"]
 }
 ```
 
-Preserve every unrelated top-level setting and every other plugin entry. If `plugins.devin-pstack` already exists, change only its `enabled` value. Preserve comments and valid JSONC syntax when the file uses JSONC. Validate the file after editing it.
+Preserve every unrelated top-level setting and every other entry in `requiredPlugins`, `optionalPlugins`, and `forbiddenPlugins`. If `Till3005/devin-pstack` is already required, leave it. Preserve comments and valid JSONC syntax when the file uses JSONC. Validate the file after editing it.
 
 Reload the target project or start a fresh agent rooted there. Verify that these shared pstack skills resolve from project scope:
 
@@ -64,7 +62,7 @@ If project-scoped plugin installation is unavailable or any shared dependency do
 
 The Benny files are read directly from `.devin/automations/benny/`. Do not add that directory to a plugin manifest or expect its `SKILL.md` files to appear in the slash-skill list.
 
-Tell the user that `.devin/settings.json`, `.devin/automations/benny/`, and any referenced secret-free configuration must be committed before either automation is enabled. Do not commit them unless the user asks.
+Tell the user that `.devin/config.json`, `.devin/automations/benny/`, and any referenced secret-free configuration must be committed before either automation is enabled. Do not commit them unless the user asks.
 
 Once this check passes, live automation prompts may read the committed operational files by their stable repository-relative paths. They must not embed a plugin cache path or copy the file contents.
 
@@ -251,7 +249,7 @@ Do not enable either automation until the thread-safety test passes after the ed
 
 Use a test channel or a harmless test report.
 
-Before testing, confirm that the target repository's `.devin/settings.json`, `.devin/automations/benny/`, and every referenced secret-free configuration file are committed on the branch used by the automation checkout. Confirm that both live prompts point at their exact committed operational files. If any check fails, stop. Tell the user that the automation cannot be enabled yet.
+Before testing, confirm that the target repository's `.devin/config.json`, `.devin/automations/benny/`, and every referenced secret-free configuration file are committed on the branch used by the automation checkout. Confirm that both live prompts point at their exact committed operational files. If any check fails, stop. Tell the user that the automation cannot be enabled yet.
 
 Verify:
 

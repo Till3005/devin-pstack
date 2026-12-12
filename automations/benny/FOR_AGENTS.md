@@ -29,7 +29,7 @@ i want two Devin automations that work together in one slack issue channel.
 - i treat utility and debug bots as evidence, not delegation or fix ownership.
 - i allow subagents to help, but they cannot post to slack or receive slack credentials.
 - i want this entire pack committed at `.devin/automations/benny/` in the target repository. its `SKILL.md` files are direct automation instructions, not registered plugin skills.
-- i want pstack enabled through the target repository's committed `.devin/settings.json` only for shared dependencies such as `why`, `tdd`, `unslop`, and the required principle skills.
+- i want pstack required through the target repository's committed `.devin/config.json` only for shared dependencies such as `why`, `tdd`, `unslop`, and the required principle skills.
 - i want each live automation prompt to read its committed operational file directly. i do not want plugin cache paths, copied excerpts, or slash-skill discovery.
 - i keep user-owned configuration, feature maps, routing maps, and secrets outside `.devin/automations/benny/` so pack refreshes cannot overwrite them.
 - i want both automations to fail closed when channel coordinates, tracker access, the control adapter, or the feature map are missing or uncertain.
@@ -64,23 +64,21 @@ the human enters setup by pointing Devin at this file. do not look for or invoke
 6. verify that the copied `FOR_AGENTS.md` and `skills/setup-benny/SKILL.md` exist in the target repository.
 7. read and follow `.devin/automations/benny/skills/setup-benny/SKILL.md` directly from the target repository.
 
-i want you to merge this entry into the target repository's `.devin/settings.json`:
+i want you to merge this entry into the target repository's `.devin/config.json`:
 
 ```json
 {
-	"plugins": {
-		"devin-pstack": { "enabled": true }
-	}
+	"requiredPlugins": ["Till3005/devin-pstack"]
 }
 ```
 
-preserve every unrelated setting and plugin. preserve comments and valid jsonc syntax when the existing file uses jsonc.
+preserve every unrelated setting and dependency list entry. preserve comments and valid jsonc syntax when the existing file uses jsonc.
 
 i want verification from a fresh agent rooted in the target repository. confirm that pstack's `why`, `tdd`, `unslop`, and the principle skills used by benny resolve in project scope. do not count skills loaded from the current session or a user-scoped install.
 
 if project-scoped plugins are unavailable or any shared dependency does not resolve, stop and explain what failed. do not add `.devin/automations/benny/skills/` to a plugin manifest or expect its files to appear in the slash-skill list.
 
-tell me that `.devin/settings.json`, `.devin/automations/benny/`, and any referenced secret-free configuration must be committed before either automation is enabled. do not create or update an automation until i explicitly ask.
+tell me that `.devin/config.json`, `.devin/automations/benny/`, and any referenced secret-free configuration must be committed before either automation is enabled. do not create or update an automation until i explicitly ask.
 
 for first-time creation, use built-in `/automate` once for triage and once for repro and fix. complete the draft review, approval, readiness check, and Automations editor handoff for the first automation before starting the second.
 
