@@ -22,7 +22,9 @@ CLI_CANDIDATES = [
     shutil.which('devin'),
     '/Applications/Devin.app/Contents/Resources/app/extensions/windsurf/devin/bin/devin',
 ]
-PERMISSION_MODES = {'auto', 'accept-edits', 'smart'}
+# 'autonomous' implies --sandbox: the CLI refuses autonomous without it and
+# forces it when --sandbox is passed, so the runner emits both flags together.
+PERMISSION_MODES = {'auto', 'accept-edits', 'smart', 'autonomous'}
 
 
 def find_cli() -> str | None:
@@ -41,6 +43,7 @@ def job_paths(name: str) -> tuple[Path, Path, Path]:
 def build_runner(cli: str, workspace: str, prompt: str, resume: str | None,
                  permission_mode: str, cron_log: Path, proxy: str | None = None) -> str:
     resume_args = f' -r {sh_quote(resume)}' if resume else ''
+    sandbox_line = '  --sandbox \\\n' if permission_mode == 'autonomous' else ''
     proxy = proxy or os.environ.get('HTTPS_PROXY') or os.environ.get('https_proxy') or ''
     proxy_export = f'export HTTPS_PROXY={sh_quote(proxy)}\nexport HTTP_PROXY={sh_quote(proxy)}\n' if proxy else ''
     return f'''#!/bin/bash
@@ -49,7 +52,7 @@ set -u
 {proxy_export}
 cd {sh_quote(workspace)} || exit 1
 exec /usr/bin/caffeinate -i {sh_quote(cli)} \\
-  --permission-mode {permission_mode} \\
+{sandbox_line}  --permission-mode {permission_mode} \\
   --respect-workspace-trust false \\
   --export{resume_args} \\
   -p {sh_quote(prompt)} >> {sh_quote(str(cron_log))} 2>&1
@@ -170,15 +173,31 @@ def main() -> int:
         return 0
     cli = find_cli()
     auth = subprocess.run([cli, 'auth', 'status'], capture_output=True, text=True).stdout if cli else ''
+    sandbox = sandbox_status(cli)
     emit({
         'cli': cli,
         'cli_authenticated': 'Not logged in' not in auth if cli else False,
         'launchd': shutil.which('launchctl') is not None,
         'caffeinate': shutil.which('caffeinate') is not None,
         'docker': bool(shutil.which('docker')),
+        'sandbox': sandbox,
         'jobs_installed': list_jobs()['count'],
     })
     return 0
+
+
+def sandbox_status(cli: str | None) -> dict:
+    """Report `devin sandbox setup` output: prerequisites for --sandbox.
+
+    macOS needs nothing (Seatbelt); Linux needs bwrap+socat; Windows is
+    unsupported. The CLI refuses to start if the sandbox cannot resolve,
+    so this is advisory only.
+    """
+    if not cli:
+        return {'available': False, 'detail': 'devin CLI not found'}
+    probe = subprocess.run([cli, 'sandbox', 'setup'], capture_output=True, text=True)
+    detail = (probe.stdout or probe.stderr).strip().splitlines()
+    return {'available': probe.returncode == 0, 'detail': detail[0] if detail else ''}
 
 
 if __name__ == '__main__':

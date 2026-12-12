@@ -40,6 +40,7 @@ Use `run_subagent` when the artifact is same-machine work, the cost of cloud ses
 - Read `local_profiles` in `~/.devin/rules/pstack-models.md`. If no mapping exists, use the plugin's write-capable delegate profile — `poteto-agent` or `devin-pstack:poteto-agent`, whichever form your session exposes.
 - Do not pass `devin_mode` to local subagents.
 - Local candidates may all run on the default subagent model. Say that diversity is reduced when no distinct local profiles are configured.
+- When the operator runs the arena at the interactive prompt, `/fork [step]` after the framing gives each candidate an identical conversation lineage (`/steps` lists the points) and each fork can `/model`-switch — a local diversity axis beyond configured profiles. Forks share the workspace, so separate output locations still apply, and `/revert <step>` rewinds an arm that spoiled itself. Agent-driven fan-out cannot type slash commands; this option belongs to operator-run arenas only.
 - Keep the arena small enough for the machine. Use foreground for writers unless permissions are preflighted.
 
 ### blocked

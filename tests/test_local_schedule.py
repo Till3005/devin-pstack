@@ -45,6 +45,15 @@ class TestBuildRunner(unittest.TestCase):
     def test_permission_mode_embedded(self):
         self.assertIn('accept-edits', self.build(permission_mode='accept-edits'))
 
+    def test_autonomous_adds_sandbox_flag(self):
+        out = self.build(permission_mode='autonomous')
+        self.assertIn('--sandbox', out)
+        self.assertIn('--permission-mode autonomous', out)
+
+    def test_non_autonomous_modes_have_no_sandbox_flag(self):
+        for mode in ('accept-edits', 'smart', 'auto'):
+            self.assertNotIn('--sandbox', self.build(permission_mode=mode))
+
     def test_quotes_paths_with_spaces(self):
         out = self.build(workspace='/tmp/my workspace')
         self.assertIn("'/tmp/my workspace'", out)
