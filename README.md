@@ -81,7 +81,7 @@ Verify any local install: `devin skills list | grep swarm` and `bash scripts/ins
 - **Mentioning the token activates it:** activation keys on the literal `/poteto-mode` token in your prompt, so asking *about* the command ("should I use /poteto-mode here?") also turns routing on — and mentioning `off` opts out. Re-invoke to re-activate; this is deliberate simple semantics, not a mind-reader.
 - **State** lives in `$PLUGIN_DATA/sessions` when the runtime provides it, else `~/.local/share/devin/devin-pstack/sessions` (`%APPDATA%\devin\devin-pstack\sessions` on Windows): one hashed mode-0600 file per session, 30-day TTL cleanup.
 - **Configure or disable** in `~/.config/devin/devin-pstack.json`: `{"version": 1, "routingMode": "manual-sticky"}` (default), `"auto"` (auto-activates on any non-trivial prompt, not just engineering ones), or `"off"` (hook emits nothing).
-- **Caveat:** plugin hooks are best-effort and fail open — if the hook errors, the session simply continues without reinjection. Don't rely on it for hard guardrails.
+- **Caveats:** plugin hooks are best-effort and fail open — if the hook errors, the session simply continues without reinjection, so don't rely on it for hard guardrails. The runtime probe (`scripts/check_devin_runtime.py`) verifies the hook contract against the installed Devin docs on every local validation; one open item it tracks: the docs scope `additionalContext` injection to `UserPromptSubmit`/`SessionStart`/`PostToolUse` but don't list `PostCompaction`, so post-compaction reinjection may be dropped by the runtime — if it is, the mode still re-activates on your next substantive prompt (that path is documented behavior), at most one turn later.
 
 ## What's inside
 
