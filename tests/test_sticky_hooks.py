@@ -29,7 +29,9 @@ def hashed_state_path(state_root: Path, session_id: str) -> Path:
 
 ROUTING_COMMAND = 'node "${DEVIN_PLUGIN_ROOT}/scripts/hooks/pstack-routing.mjs"'
 GUARD_COMMAND = 'node "${DEVIN_PLUGIN_ROOT}/scripts/hooks/pstack-guard.mjs"'
+REDACT_COMMAND = 'node "${DEVIN_PLUGIN_ROOT}/scripts/hooks/pstack-redact.mjs"'
 GUARD_HOOK = ROOT / 'scripts' / 'hooks' / 'pstack-guard.mjs'
+REDACT_HOOK = ROOT / 'scripts' / 'hooks' / 'pstack-redact.mjs'
 
 
 class HookManifestTest(unittest.TestCase):
@@ -37,7 +39,8 @@ class HookManifestTest(unittest.TestCase):
         manifest = json.loads(HOOKS_JSON.read_text())
         routing_events = {'UserPromptSubmit', 'PostCompaction', 'SessionStart'}
         guard_events = {'PreToolUse', 'Stop'}
-        self.assertEqual(set(manifest), routing_events | guard_events)
+        redact_events = {'PostToolUse'}
+        self.assertEqual(set(manifest), routing_events | guard_events | redact_events)
         for event, entries in manifest.items():
             self.assertEqual(len(entries), 1, event)
             hooks = entries[0]['hooks']
@@ -50,16 +53,27 @@ class HookManifestTest(unittest.TestCase):
                     {'type': 'command', 'command': ROUTING_COMMAND, 'timeout': 10},
                     event,
                 )
+            elif event in redact_events:
+                self.assertEqual(hook['type'], 'command', event)
+                self.assertEqual(hook['command'], REDACT_COMMAND, event)
+                self.assertIsInstance(hook['timeout'], int, event)
             else:
                 self.assertEqual(hook['type'], 'command', event)
                 self.assertEqual(hook['command'], GUARD_COMMAND, event)
                 self.assertIsInstance(hook['timeout'], int, event)
+        # PostToolUse needs a matcher; the redactor only understands
+        # content-returning tools.
+        self.assertEqual(
+            manifest['PostToolUse'][0]['matcher'],
+            '^(read|notebook_read|exec|get_output|write_to_process|grep|webfetch'
+            '|mcp_read_resource|mcp_call_tool|mcp__.*)$',
+        )
         # PreToolUse needs a matcher; the guard only understands shell tools.
         self.assertEqual(manifest['PreToolUse'][0]['matcher'], '^(exec|write_to_process)$')
         # The PreToolUse hook timeout must outlast the default verify timeout
         # (120s) or a passing-but-slow verify would die unblocked.
         self.assertGreater(manifest['PreToolUse'][0]['hooks'][0]['timeout'], 120)
-        for target in (HOOK, GUARD_HOOK):
+        for target in (HOOK, GUARD_HOOK, REDACT_HOOK):
             self.assertTrue(target.exists(), f'hooks.json command target must exist: {target}')
 
 
