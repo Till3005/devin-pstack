@@ -34,5 +34,29 @@
         }
       ]
     }
+  ],
+  "PreToolUse": [
+    {
+      "matcher": "^(exec|write_to_process)$",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node \"${DEVIN_PLUGIN_ROOT}/scripts/hooks/pstack-guard.mjs\"",
+          "timeout": 150
+        }
+      ]
+    }
+  ],
+  "Stop": [
+    {
+      "matcher": "",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node \"${DEVIN_PLUGIN_ROOT}/scripts/hooks/pstack-guard.mjs\"",
+          "timeout": 15
+        }
+      ]
+    }
   ]
 }

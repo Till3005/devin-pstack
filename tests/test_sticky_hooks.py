@@ -27,27 +27,40 @@ def hashed_state_path(state_root: Path, session_id: str) -> Path:
     return state_root / f'{key}.json'
 
 
+ROUTING_COMMAND = 'node "${DEVIN_PLUGIN_ROOT}/scripts/hooks/pstack-routing.mjs"'
+GUARD_COMMAND = 'node "${DEVIN_PLUGIN_ROOT}/scripts/hooks/pstack-guard.mjs"'
+GUARD_HOOK = ROOT / 'scripts' / 'hooks' / 'pstack-guard.mjs'
+
+
 class HookManifestTest(unittest.TestCase):
     def test_hooks_json_shape(self):
         manifest = json.loads(HOOKS_JSON.read_text())
-        self.assertEqual(
-            sorted(manifest), ['PostCompaction', 'SessionStart', 'UserPromptSubmit']
-        )
+        routing_events = {'UserPromptSubmit', 'PostCompaction', 'SessionStart'}
+        guard_events = {'PreToolUse', 'Stop'}
+        self.assertEqual(set(manifest), routing_events | guard_events)
         for event, entries in manifest.items():
             self.assertEqual(len(entries), 1, event)
-            self.assertEqual(entries[0]['matcher'], '', event)
             hooks = entries[0]['hooks']
             self.assertEqual(len(hooks), 1, event)
-            self.assertEqual(
-                hooks[0],
-                {
-                    'type': 'command',
-                    'command': 'node "${DEVIN_PLUGIN_ROOT}/scripts/hooks/pstack-routing.mjs"',
-                    'timeout': 10,
-                },
-                event,
-            )
-        self.assertTrue(HOOK.exists(), 'hooks.json command target must exist')
+            hook = hooks[0]
+            if event in routing_events:
+                self.assertEqual(entries[0]['matcher'], '', event)
+                self.assertEqual(
+                    hook,
+                    {'type': 'command', 'command': ROUTING_COMMAND, 'timeout': 10},
+                    event,
+                )
+            else:
+                self.assertEqual(hook['type'], 'command', event)
+                self.assertEqual(hook['command'], GUARD_COMMAND, event)
+                self.assertIsInstance(hook['timeout'], int, event)
+        # PreToolUse needs a matcher; the guard only understands shell tools.
+        self.assertEqual(manifest['PreToolUse'][0]['matcher'], '^(exec|write_to_process)$')
+        # The PreToolUse hook timeout must outlast the default verify timeout
+        # (120s) or a passing-but-slow verify would die unblocked.
+        self.assertGreater(manifest['PreToolUse'][0]['hooks'][0]['timeout'], 120)
+        for target in (HOOK, GUARD_HOOK):
+            self.assertTrue(target.exists(), f'hooks.json command target must exist: {target}')
 
 
 @unittest.skipUnless(NODE, 'node runtime not available on PATH')
