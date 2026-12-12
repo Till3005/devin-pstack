@@ -30,7 +30,8 @@ mistake gets fixed at the highest level that works, per `/correct`.
 | Both plugin manifests agree on shared fields | `validate_manifests` in validator |
 | No live secrets in the tree | `validate_secrets` in validator |
 | Credential files never committed | `.gitignore` (`.env`, `credentials.toml`, `*.pem`, `*.key`) |
-| Skills never carry `disable-model-invocation` | validator frontmatter checks |
+| Skills never carry `disable-model-invocation` | `validate_cursor_vocabulary` in validator |
+| Harness-residual vocabulary (`.cursor`, `subagent_type`, Cursor model slugs, …) stays out of `skills/`, `agents/`, `automations/`, `scripts/` | `validate_cursor_vocabulary` in validator |
 | Shared scripts stay single-source at repo-root `scripts/`; skills reference through committed intra-repo symlinks | repo layout + `validate_script_references` |
 | Cross-skill references use sibling-relative form (`../<skill>/`), never repo-root-relative | `validate_cross_skill_links` in validator |
 | Context-limit warnings never reduce gates, evidence, or review quality | `validate_context_pressure` in validator |
