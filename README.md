@@ -78,8 +78,9 @@ Verify any local install: `devin skills list | grep swarm` and `bash scripts/ins
 `hooks.json` at the repo root registers a small command hook (`scripts/hooks/pstack-routing.mjs`, dependency-free Node) on `UserPromptSubmit`, `PostCompaction`, and `SessionStart`. It makes `/poteto-mode` sticky: once you invoke it — as `/poteto-mode` or `/devin-pstack:poteto-mode`, both install layouts work — the hook re-injects a short "poteto-mode is active" reminder on later substantive turns and after context compaction, so the mode survives instead of silently falling off.
 
 - **Opt out** with `/poteto-mode off` (or "stop poteto-mode") — routing stays off until you invoke it again. Casual turns ("thanks", "ok") never trigger reinjection.
+- **Mentioning the token activates it:** activation keys on the literal `/poteto-mode` token in your prompt, so asking *about* the command ("should I use /poteto-mode here?") also turns routing on — and mentioning `off` opts out. Re-invoke to re-activate; this is deliberate simple semantics, not a mind-reader.
 - **State** lives in `$PLUGIN_DATA/sessions` when the runtime provides it, else `~/.local/share/devin/devin-pstack/sessions` (`%APPDATA%\devin\devin-pstack\sessions` on Windows): one hashed mode-0600 file per session, 30-day TTL cleanup.
-- **Configure or disable** in `~/.config/devin/devin-pstack.json`: `{"version": 1, "routingMode": "manual-sticky"}` (default), `"auto"` (auto-activates on substantive prompts), or `"off"` (hook emits nothing).
+- **Configure or disable** in `~/.config/devin/devin-pstack.json`: `{"version": 1, "routingMode": "manual-sticky"}` (default), `"auto"` (auto-activates on any non-trivial prompt, not just engineering ones), or `"off"` (hook emits nothing).
 - **Caveat:** plugin hooks are best-effort and fail open — if the hook errors, the session simply continues without reinjection. Don't rely on it for hard guardrails.
 
 ## What's inside
