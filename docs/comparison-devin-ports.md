@@ -79,3 +79,30 @@ the most production-evidenced runtime behavior lived here; the best
 maintenance machinery at ktctakigawa/Yunosuke; the strongest
 verification rigor at raffr85; the most native text at pstack-ports.
 This document will age — check commit dates before believing it.
+
+## Errata — same day, wider scan
+
+A wider sweep the same day found the audit missed real ports. The
+corrections that matter:
+
+- **kurerere/plugins + devin-cloud-plugins** — the strategically important
+  miss. Upstream cursor/plugins itself ships a harness-generation
+  architecture: `scripts/generate-pstack-harness-trees.mjs` at the repo
+  root generates `harness/pstack/claude-code/` (766 files, marked
+  do-not-edit) from canonical sources. kurerere extended that generator
+  to emit a `devin` tree. If upstream ever accepts a devin harness
+  target, every hand-maintained port's text layer commoditizes — the
+  durable differentiation becomes transform correctness and runtime
+  verification, not translated text.
+- **arjitj2/open-pstack** — inverts the relationship: other harnesses
+  delegate to the `devin` CLI as one of seven worker providers with
+  cross-provider quota failover.
+- **hasegama/pstack-agents**, **josorio7122/agent-skills**,
+  **Dahhrk/devin-factory-plugins**, **GetMeElon-Workspace/pstack-port**,
+  **Uraxii/dotai** — real but smaller; none changes the matrix above.
+
+Also from the platform scan: `/loop` and `model_mixture` are removed
+upstream-side in Devin itself (replaced by `/goal`), plugins are the
+canonical governed distribution layer with a beta CI upload API
+(Dec 9), and skill usage is now OTel-measurable. The matrix rows
+unchanged by these facts remain as written.
