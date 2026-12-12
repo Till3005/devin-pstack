@@ -69,7 +69,7 @@ i want you to merge this entry into the target repository's `.devin/settings.jso
 ```json
 {
 	"plugins": {
-		"pstack": { "enabled": true }
+		"devin-pstack": { "enabled": true }
 	}
 }
 ```

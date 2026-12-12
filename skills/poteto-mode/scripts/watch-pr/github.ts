@@ -385,6 +385,9 @@ function isBugbot(comment: T.ReviewComment | null): boolean {
   const body = comment.body.toLowerCase();
   return (
     author.includes("bugbot") ||
+    // devin-ai-integration[bot] is the Devin GitHub App account; every
+    // thread it opens is automation (Devin Review findings, session notes).
+    author === "devin-ai-integration[bot]" ||
     (author === "cursor" &&
       [
         "bugbot",
@@ -392,6 +395,13 @@ function isBugbot(comment: T.ReviewComment | null): boolean {
         "agentic security review",
         "description start",
         "severity",
+      ].some((token) => body.includes(token))) ||
+    (author.includes("devin") &&
+      [
+        "devin review",
+        "devin-review-badge",
+        "app.devin.ai/review",
+        "devin-pr-monitoring-controls",
       ].some((token) => body.includes(token)))
   );
 }

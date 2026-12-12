@@ -20,13 +20,13 @@ Do not commit when any fail.
 
 ## Commit style
 
-Conventional commits: `type(scope): subject`, imperative, no trailing period. Scopes in use include `statechart`, `media`, `agents`, `devlog`; types in use include `feat`, `fix`, `docs`, `test`, `chore`.
+Conventional commits: `type(scope): subject`, imperative, no trailing period. Scopes in use include `statechart`, `media`, `agents`; types in use include `feat`, `fix`, `docs`, `test`, `chore`.
 
 ## Where things live
 
 | Path | Contents |
 |---|---|
-| `skills/` | The 62 skills; shared scripts are reached through committed intra-repo symlinks |
+| `skills/` | The 63 skills; shared scripts are reached through committed intra-repo symlinks |
 | `agents/` | Subagent profiles (`poteto-agent`, `comment-sicko`) |
 | `scripts/` | Validator, execution router, probes, launchd layer. Single source at repo root |
 | `tests/` | stdlib `unittest` suite |

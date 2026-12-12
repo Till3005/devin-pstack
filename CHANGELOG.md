@@ -259,6 +259,7 @@ and Lean 4, live toolchains included.
 
 ### Removed
 - `probe_devin_mcp`, superseded with the MCP lane; the nonfunctional `.cursor-plugin` manifest; unreferenced upstream marketing assets.
+- The in-repo devlog series (`docs/devlog/`); build-in-public content lives outside the repo.
 
 ## [1.2.0]
 
@@ -292,7 +293,7 @@ mapping tested end-to-end on a real machine, at zero or minimal cost.
 - Isolation ladder: git worktrees by default, seatbelt sandbox or Docker containers for stronger isolation; Docker doubles as Linux fleet lanes.
 - Local execution router (`scripts/route_execution.py`), runtime probes, plugin validator, CI validation workflow, and a read-only local session memory adapter.
 - `reframe` skill ported from upstream; upstream `statechart` synced to the Lean-4-capable TypeScript toolchain.
-- Docs: `docs/harness/local.md`, `docs/harness/cli-auth.md` (three-path login diagnosis), devlog in `docs/devlog/`.
+- Docs: `docs/harness/local.md`, `docs/harness/cli-auth.md` (three-path login diagnosis), devlog in `docs/devlog/` (extracted from the repo in 1.3.0).
 
 ### Changed
 - `poteto-mode`, `swarm`, `arena`, `interrogate`, `how`, and `no-comments` fan out through `run_subagent` locally with per-writer isolation.

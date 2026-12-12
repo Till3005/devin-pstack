@@ -43,7 +43,7 @@ Devin gives these skills capabilities they never had on Cursor:
 | Cross-platform verification | `fleet` covers macOS native plus Linux lanes in Docker; Windows is a stated coverage gap | Single-machine only |
 | PR watching | Interactive `gh` loops in-session, or launchd-installed watchers that resume the session headlessly for unattended drive-to-merge | `watch-pr` polling scripts |
 | Review triage | `gh api` review comments plus local triage loop | Bugbot scraping heuristics |
-| Long-running work | launchd LaunchAgents running `caffeinate devin -r <session> -p` headlessly — real overnight autopilot while the Mac is awake | `/loop` timer prompts |
+| Long-running work | launchd LaunchAgents running `caffeinate devin -r <session> -p` headlessly — built for overnight autopilot while the Mac is awake; a live overnight run is still unproven | `/loop` timer prompts |
 | Local recall | Read-only Desktop session database adapter, schema-probed and workspace-scoped | Transcript globbing |
 
 See [`docs/harness/devin.md`](docs/harness/devin.md) for the full adaptation table.
