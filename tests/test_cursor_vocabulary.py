@@ -49,17 +49,19 @@ class CursorVocabularyTest(unittest.TestCase):
               'import { loopCheck } from "./passes/loop-check.ts";\n')
         self.assertEqual(self.check(), [])
 
-    def test_ignores_files_outside_scan_roots(self):
+    def test_scans_repo_root_scripts_and_ignores_other_dirs(self):
         write(self.root, 'docs/harness/mapping.md', 'subagent_type and .cursor/rules\n')
         write(self.root, 'scripts/helper.py', 'MARK = "cursor-team-kit"\n')
-        self.assertEqual(self.check(), [])
+        self.assertEqual(self.check(),
+                         ["scripts/helper.py:1: harness-residual token 'cursor-team-kit'"])
 
-    def test_ignores_symlinked_files(self):
+    def test_scans_symlink_target_once_at_canonical_path(self):
         target = write(self.root, 'scripts/helper.sh', 'echo cursor-team-kit\n')
         link = self.root / 'skills/demo/scripts/helper.sh'
         link.parent.mkdir(parents=True, exist_ok=True)
         link.symlink_to(target)
-        self.assertEqual(self.check(), [])
+        self.assertEqual(self.check(),
+                         ["scripts/helper.sh:1: harness-residual token 'cursor-team-kit'"])
 
     def test_ignores_binary_files(self):
         path = self.root / 'skills/demo/blob.bin'
@@ -71,6 +73,55 @@ class CursorVocabularyTest(unittest.TestCase):
         write(self.root, 'skills/demo/SKILL.md', 'Migrate subagent_type to profiles.\n')
         errors = self.check([allowance('skills/demo/SKILL.md', 'subagent_type')])
         self.assertEqual(errors, [])
+
+    def test_allowance_does_not_smuggle_sibling_tokens_on_same_line(self):
+        # Regression: resolved was keyed on (path, line), so one allowance
+        # silently suppressed every other token on that line.
+        write(self.root, 'skills/demo/scripts/worktree-audit.sh',
+              'open .cursor/ then claude-opus via subagent_type\n')
+        errors = self.check([allowance('skills/demo/scripts/worktree-audit.sh', '.cursor')])
+        self.assertEqual(errors, [
+            "skills/demo/scripts/worktree-audit.sh:1: harness-residual token 'subagent_type'",
+            "skills/demo/scripts/worktree-audit.sh:1: harness-residual token 'claude-opus'",
+        ])
+
+    def test_scanner_own_data_tables_are_exempt_but_prose_is_not(self):
+        write(self.root, 'scripts/validate_plugin.py',
+              'CURSOR_VOCABULARY_TOKENS = {\n'
+              "    'subagent_type': 'x',\n"
+              "    '.cursor': 'y',\n"
+              '}\n'
+              'VOCABULARY_ALLOWANCES = [\n'
+              "    {'path': 'p', 'token': 'claude-opus', 'rationale': 'r'},\n"
+              ']\n'
+              'MARK = "cursor-team-kit"\n')
+        self.assertEqual(self.check(),
+                         ["scripts/validate_plugin.py:8: harness-residual token 'cursor-team-kit'"])
+
+    def test_cursor_boundary_excludes_cursorless(self):
+        write(self.root, 'skills/demo/SKILL.md',
+              'Voice coding via .cursorless stays silent.\n'
+              'Config in .cursor/rules flags.\n'
+              'Legacy .cursorrules flags.\n'
+              'Legacy .cursorignore flags.\n'
+              'pageInfo.endCursor is pagination, not a path.\n')
+        errors = self.check()
+        self.assertEqual(errors, [
+            "skills/demo/SKILL.md:2: harness-residual token '.cursor'",
+            "skills/demo/SKILL.md:3: harness-residual token '.cursor'",
+            "skills/demo/SKILL.md:4: harness-residual token '.cursor'",
+        ])
+
+    def test_case_folding_is_per_token(self):
+        write(self.root, 'skills/demo/SKILL.md',
+              'CLAUDE-OPUS and .CURSOR/rules and /LOOP and Foo.MDC flag.\n'
+              'SUBAGENT_TYPE, DISABLE-MODEL-INVOCATION, RUN_IN_BACKGROUND and askquestion are different symbols.\n')
+        errors = self.check()
+        self.assertIn("skills/demo/SKILL.md:1: harness-residual token 'claude-opus'", errors)
+        self.assertIn("skills/demo/SKILL.md:1: harness-residual token '.cursor'", errors)
+        self.assertIn("skills/demo/SKILL.md:1: harness-residual token '/loop'", errors)
+        self.assertIn("skills/demo/SKILL.md:1: harness-residual token '.mdc'", errors)
+        self.assertEqual(len(errors), 4)
 
     def test_stale_allowance_fails(self):
         write(self.root, 'skills/demo/SKILL.md', 'clean text\n')

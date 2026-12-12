@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import re
 import os
@@ -166,28 +167,37 @@ def validate_agents(errors: list[str], warnings: list[str]) -> None:
 # Harness-residual vocabulary: tokens that prove a shipped file still speaks a
 # source-harness dialect (Cursor, Claude Code) instead of Devin. Patterns are
 # compiled per token so false-positive shapes — endCursor pagination fields,
-# Lean recursors, caret cursors, loop-check paths — stay silent.
+# the .cursorless voice extension, Lean recursors, caret cursors, loop-check
+# paths — stay silent.
+#
+# Case config is per token, not global. IGNORECASE on tokens whose plausible
+# residuals arrive in another case — paths, harness dirs, domains, model
+# slugs. Exact case on env vars and identifiers, where a differently-cased
+# spelling is a different symbol, not the same residual.
 CURSOR_VOCABULARY_TOKENS = {
     'subagent_type': re.compile(r'subagent_type'),
     'disable-model-invocation': re.compile(r'disable-model-invocation'),
-    '.cursor': re.compile(r'\.cursor'),
-    '.claude/': re.compile(r'\.claude/'),
-    'cursor-team-kit': re.compile(r'cursor-team-kit'),
-    'claude-opus': re.compile(r'claude-opus'),
-    'claude-sonnet': re.compile(r'claude-sonnet'),
-    'claude-haiku': re.compile(r'claude-haiku'),
-    '.mdc': re.compile(r'\.mdc\b'),
-    '/loop': re.compile(r'/loop(?![\w-])'),
-    'api2.cursor.sh': re.compile(r'api2\.cursor\.sh'),
+    '.cursor': re.compile(r'\.cursor(?!less)', re.IGNORECASE),
+    '.claude/': re.compile(r'\.claude/', re.IGNORECASE),
+    'cursor-team-kit': re.compile(r'cursor-team-kit', re.IGNORECASE),
+    'claude-opus': re.compile(r'claude-opus', re.IGNORECASE),
+    'claude-sonnet': re.compile(r'claude-sonnet', re.IGNORECASE),
+    'claude-haiku': re.compile(r'claude-haiku', re.IGNORECASE),
+    '.mdc': re.compile(r'\.mdc\b', re.IGNORECASE),
+    '/loop': re.compile(r'/loop(?![\w-])', re.IGNORECASE),
+    'api2.cursor.sh': re.compile(r'api2\.cursor\.sh', re.IGNORECASE),
     'CURSOR_AUTOMATION_ID': re.compile(r'CURSOR_AUTOMATION_ID'),
     'cursor_automation_id': re.compile(r'cursor_automation_id'),
     'AskQuestion': re.compile(r'\bAskQuestion\b'),
     'run_in_background': re.compile(r'\brun_in_background\b'),
 }
-VOCABULARY_SCAN_ROOTS = ('skills', 'agents', 'automations')
+VOCABULARY_SCAN_ROOTS = ('skills', 'agents', 'automations', 'scripts')
 # Fail-closed both ways: every entry must resolve to exactly one finding. An
 # entry matching nothing is stale and an entry matching several findings is
 # ambiguous — both fail, so an allowance can never hide a new occurrence.
+# The exactly-one cap is deliberate pressure, not a limitation: it keeps
+# allowances narrow by construction, so approving one legitimately flagged
+# line can never grow into a blanket waiver for a file or token.
 VOCABULARY_ALLOWANCES = [
     {'path': 'skills/automate-me/SKILL.md', 'token': 'disable-model-invocation',
      'rationale': 'instructs authors never to set the flag; documents the ban itself'},
@@ -210,10 +220,38 @@ def vocabulary_scan_files(root: Path) -> list[Path]:
         base = root / name
         if not base.is_dir():
             continue
-        # Symlinked files resolve outside the scan roots (shared scripts live at
-        # repo-root scripts/); the canonical copy is scanned wherever it lives.
+        # Skill-local scripts/ entries are committed symlinks into repo-root
+        # scripts/; skip them so each file is scanned once, at its canonical
+        # path under the scripts/ scan root.
         files.extend(p for p in base.rglob('*') if p.is_file() and not p.is_symlink())
     return sorted(files)
+
+
+# The scanner's own file: its two data tables below quote every token as data,
+# so their lines are exempted by structure (see scanner_data_table_lines), not
+# by allowance — the exactly-one cardinality deliberately cannot express a
+# table-sized exemption, and one allowance per table line would rot silently.
+SCANNER_SELF = 'scripts/' + Path(__file__).name
+SCANNER_DATA_TABLES = ('CURSOR_VOCABULARY_TOKENS', 'VOCABULARY_ALLOWANCES')
+
+
+def scanner_data_table_lines(text: str) -> set[int]:
+    """Line numbers covered by this file's vocabulary data tables.
+
+    Every other line of the scanner file scans normally, so a token smuggled
+    into its logic, comments, or strings outside the tables still flags.
+    """
+    lines: set[int] = set()
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return lines
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Assign):
+            continue
+        if any(isinstance(t, ast.Name) and t.id in SCANNER_DATA_TABLES for t in node.targets):
+            lines.update(range(node.lineno, node.end_lineno + 1))
+    return lines
 
 
 def scan_cursor_vocabulary(root: Path) -> list[tuple[str, int, str]]:
@@ -226,7 +264,10 @@ def scan_cursor_vocabulary(root: Path) -> list[tuple[str, int, str]]:
         if '\0' in text:
             continue
         relpath = str(path.relative_to(root))
+        exempt = scanner_data_table_lines(text) if relpath == SCANNER_SELF else set()
         for number, line in enumerate(text.splitlines(), start=1):
+            if number in exempt:
+                continue
             for token, pattern in CURSOR_VOCABULARY_TOKENS.items():
                 if pattern.search(line):
                     findings.append((relpath, number, token))
@@ -270,10 +311,12 @@ def check_cursor_vocabulary(root: Path, allowances: list) -> list[str]:
         valid.append(allowance)
 
     findings = scan_cursor_vocabulary(root)
-    resolved: set[tuple[str, int]] = set()
+    # Resolved is keyed on the full finding tuple: an allowance suppresses the
+    # one (path, line, token) it names, never sibling tokens on the same line.
+    resolved: set[tuple[str, int, str]] = set()
     for allowance in valid:
-        matches = [(path, number) for path, number, token in findings
-                   if path == allowance['path'] and token == allowance['token']]
+        matches = [finding for finding in findings
+                   if finding[0] == allowance['path'] and finding[2] == allowance['token']]
         if not matches:
             errors.append(f"stale vocabulary allowance {allowance['path']}:{allowance['token']} matches no finding")
         elif len(matches) > 1:
@@ -281,7 +324,7 @@ def check_cursor_vocabulary(root: Path, allowances: list) -> list[str]:
         else:
             resolved.add(matches[0])
     for path, number, token in findings:
-        if (path, number) not in resolved:
+        if (path, number, token) not in resolved:
             errors.append(f'{path}:{number}: harness-residual token {token!r}')
     return errors
 
