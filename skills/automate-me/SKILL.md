@@ -27,7 +27,7 @@ Update mode changes the rest of the flow:
 
 Choose history lanes before fanning out, per `../poteto-mode/references/execution-router.md`.
 
-- In Devin Desktop, mine local history through `scripts/local_sessions.py` (a committed symlink to the shared script at the plugin repo root), scoped to this workspace and the requested time window. Enumerate recent sessions with `list` (`--limit`, `--days`); use `search` when you have seed terms.
+- In Devin Desktop, mine local history through `scripts/local_sessions.py` (a committed symlink to the shared script at the plugin repo root), scoped to this workspace and the requested time window. Enumerate recent sessions with `list` (`--limit`, `--days`); use `search` when you have seed terms. Inside a session, `events` yields the typed tool-call timeline (delegation habits and verification posture are visible in it — which tools, which checks, which failures), `commands` the shell commands with exit codes, `files` the paths touched, and `subagents` the fan-out structure.
 - In a `cloud-native` session, use direct `devin_session_search` filtered by the session owner's user id and `created_after`, scoped to this repo when the skill is project-bound, and read events through the owning lane's tools.
 - Without a cloud lane, cloud history is unavailable. Without a schema-probed local adapter, local event-level history is unavailable. Say which evidence source is missing instead of treating it as empty.
 
