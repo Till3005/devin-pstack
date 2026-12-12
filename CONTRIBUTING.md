@@ -22,6 +22,33 @@ Do not commit when any fail.
 
 Conventional commits: `type(scope): subject`, imperative, no trailing period. Scopes in use include `statechart`, `media`, `agents`, `devlog`; types in use include `feat`, `fix`, `docs`, `test`, `chore`.
 
+## Tracking upstream
+
+`UPSTREAM` at the repo root pins the upstream pstack commit this port is
+current through (`cursor/plugins`, path `pstack`). Every Monday,
+`.github/workflows/upstream-check.yml` runs `scripts/check_upstream.py`,
+which diffs the upstream `pstack/skills/` tree at the pin against head and
+classifies the drift: commits behind, skills added or removed upstream,
+file-level changes in skills we carry, and upstream files we never ported.
+When drift exists it opens — or comments on — the single open issue labeled
+`upstream-sync`.
+
+The issue is the dispatch point, not an auto-sync: porting is a judgment
+call. A human or agent evaluates the listed upstream commits, opens a
+selective sync PR, and bumps `commit`/`version` in `UPSTREAM` inside that
+same PR. Partial ports go in the `selective:` line so they are not
+double-counted later.
+
+Run the check any time:
+
+```bash
+python3 scripts/check_upstream.py            # markdown report
+python3 scripts/check_upstream.py --json-out drift.json
+```
+
+Unauthenticated GitHub API calls are rate-limited to 60/hr per IP; set
+`GITHUB_TOKEN` or `GH_TOKEN` when the limit bites.
+
 ## Where things live
 
 | Path | Contents |
