@@ -7,6 +7,7 @@ import ast
 import json
 import re
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -514,6 +515,30 @@ def validate_secrets(errors: list[str]) -> None:
                 break
 
 
+def validate_devin_runtime(errors: list[str], warnings: list[str]) -> None:
+    """Run the runtime drift probe when a Devin runtime exists locally.
+
+    The probe self-skips (exit 0, prints SKIP) where no CLI is installed —
+    CI runners never have one — so this adds nothing but a note there and a
+    real drift check on developer machines.
+    """
+    script = ROOT / 'scripts' / 'check_devin_runtime.py'
+    try:
+        proc = subprocess.run(
+            [sys.executable, str(script), '--repo-root', str(ROOT)],
+            capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as exc:
+        warnings.append(f'check_devin_runtime.py could not run: {exc}')
+        return
+    if proc.returncode != 0:
+        detail = proc.stdout.strip() or proc.stderr.strip()
+        errors.append(f'check_devin_runtime.py reported drift:\n{detail}')
+    else:
+        for line in proc.stdout.splitlines():
+            if line.startswith(('SKIP', 'UNKNOWN')):
+                warnings.append(f'check_devin_runtime: {line.strip()}')
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument('--json', action='store_true')
@@ -534,6 +559,7 @@ def main() -> int:
     validate_never_loading_paths(errors)
     validate_cursor_vocabulary(errors)
     validate_secrets(errors)
+    validate_devin_runtime(errors, warnings)
     result = {
         'ok': not errors,
         'errors': errors,
