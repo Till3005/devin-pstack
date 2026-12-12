@@ -316,6 +316,11 @@ function runCommand(command, args, options) {
         cwd: options.cwd,
         env: options.env ?? process.env,
         stdio: ["ignore", "pipe", "pipe"],
+        // New process group so a timed-out shell's children die with it —
+        // otherwise a surviving grandchild holds the stdout pipe open and
+        // this hook never exits (observed on Linux dash; macOS sh execs a
+        // lone -c command and hides it).
+        detached: process.platform !== "win32",
       });
     } catch (error) {
       finish({ error });
@@ -331,7 +336,19 @@ function runCommand(command, args, options) {
     child.stdout.on("data", collect);
     child.stderr.on("data", collect);
     const timer = setTimeout(() => {
-      child.kill("SIGKILL");
+      try {
+        if (process.platform === "win32") child.kill("SIGKILL");
+        else process.kill(-child.pid, "SIGKILL");
+      } catch {
+        try {
+          child.kill("SIGKILL");
+        } catch {
+          /* already gone */
+        }
+      }
+      // Destroy our read ends so a stubborn writer cannot pin the event loop.
+      child.stdout.destroy();
+      child.stderr.destroy();
       finish({ timedOut: true, output });
     }, options.timeoutMs);
     timer.unref?.();
