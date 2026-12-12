@@ -4,6 +4,10 @@ node_modules/
 .audit/
 __pycache__/
 
+# Local drift-check artifacts (mirror of the upstream-check workflow)
+drift.json
+drift.md
+
 # Credentials and local secret material must never be committed
 .env
 .env.*

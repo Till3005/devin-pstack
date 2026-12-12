@@ -119,7 +119,7 @@ Playbooks live under `skills/poteto-mode/playbooks/`: `shipping`, `babysit`, `au
 | `no-comments` | Spawn Comment Sicko; fix accepted findings; encode real constraints |
 | `create-verification-skill` / `maintain-verification-skill` | Generate & keep honest a project-local verification skill |
 | `create-formal-verification-skill` / `maintain-formal-verification-skill` | Same, for formal methods where a bug costs the most |
-| `statechart` | Check a TLA+ model of a stateful system |
+| `statechart` | Check a TLA+ model or Lean 4 proof, drawn as Mermaid |
 | `tdd` | Disciplined failing-test-first flow, on request |
 | `typescript-best-practices` | TS standards applied while reading/editing .ts/.tsx |
 </details>
