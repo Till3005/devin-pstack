@@ -11,6 +11,7 @@ Lifecycle hooks arc, live-verified in real runtime sessions, plus the event-leve
 - Secret redaction hook (PostToolUse): `updatedToolOutput` rewrites tool results before the model sees them — PEM blocks, AWS/GitHub/GitLab/Slack/Google/Stripe/OpenAI/Anthropic/age/npm/PyPI tokens, JWTs, authorization headers, credential-named assignments; credential-context gating keeps the negative corpus at zero false positives (#25)
 - Event-level evidence layer in the local session adapter: `tool_call_state` (typed inputs/outputs/diffs/exit codes/timing), `message_nodes` parent chains, subagent lineage, optional ATIF exports — powering recall, eval, automate-me, show-me-your-work, session-pickup, reflect (#24)
 - `scripts/check_devin_runtime.py`: runtime drift probe grading the Devin hook contract VERIFIED/UNKNOWN/DRIFT (#20)
+- Upstream synced to pstack 0.15.51 (aa9d1df) with zero functional drift: `/reframe` guide section, Lean-4 verification docs, statechart row update (#19)
 - Upstream pin file, drift checker, and weekly upstream-sync workflow (#17); harness-residual vocabulary scanner in the validator covering shipped files including `scripts/` (#16)
 - Playbook adoption of native primitives: `/goal` as the zero-install session-scoped wake mechanism, `/fork` + `/steps`/`/revert` for matched eval/arena arms, `/handoff` lane bridging, paired `--sandbox` + autonomous permission mode in `local_schedule.py` with documented headless edit/write limits (#23)
 - CI gates for `git diff --check` and the TypeScript suites (#14)

@@ -28,7 +28,7 @@
 
 ## What is this?
 
-[pstack](https://github.com/cursor/plugins/tree/main/pstack) is Lauren Tan ([@poteto](https://github.com/poteto))'s public set of agent skills for Cursor — 65 skills encoding how she works: fan-out sub-agents, adversarial review, slop removal, "prove it works" verification, and a set of named engineering principles.
+[pstack](https://github.com/cursor/plugins/tree/main/pstack) is Lauren Tan ([@poteto](https://github.com/poteto))'s public set of agent skills for Cursor — 60 skills encoding how she works: fan-out sub-agents, adversarial review, slop removal, "prove it works" verification, and a set of named engineering principles.
 
 **devin-pstack is not a find-and-replace port.** In a Cloud session it uses cloud-native tools unchanged. On Devin Desktop it is a **full-local** system: subagent fan-out with worktree isolation, launchd-scheduled headless sessions for unattended and overnight runs, Docker/seatbelt isolation, gh-driven PR loops, and local session recall — with no cloud dependency. `blocked` is reserved for physical impossibilities (lid-closed execution, Windows platform coverage) and cloud-resident resources (cloud session history, cloud agent modes), which only a cloud session itself can reach.
 
@@ -54,7 +54,7 @@ Pick your surface. Every path is zero-config after install: skills appear as bar
 
 | Surface | Install | Notes |
 | --- | --- | --- |
-| **Devin Desktop** | `bash scripts/install_local.sh` from a clone, or tell Devin: `install the plugin from github.com/Till3005/devin-pstack` | The script symlinks skills + subagent profiles into Devin's user scan paths — no CLI auth needed, edits apply live. The plugin route installs the GitHub release at account level. |
+| **Devin Desktop** | `bash scripts/install_local.sh` from a clone, or tell Devin: `install the plugin from github.com/Till3005/devin-pstack` | The script symlinks skills + subagent profiles into Devin's user scan paths — no CLI auth needed, edits apply live. The plugin route installs from GitHub at account level. |
 | **Devin CLI** | Same `bash scripts/install_local.sh` | Same scan paths serve CLI sessions. Running sessions themselves requires CLI auth; installing skills never does. |
 | **Devin Cloud** | In the webapp, add the plugin from `github.com/Till3005/devin-pstack` | Cloud sessions load the managed plugin; cloud-native lane behavior is unchanged upstream semantics. |
 | **Webapp** | Same as Cloud — the webapp **is** where account plugins are managed | One click, org- or account-scoped. |
