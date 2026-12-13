@@ -21,7 +21,8 @@
 </p>
 
 <p align="center">
-  <i>Unofficial community port — not affiliated with Cognition or Cursor.</i>
+  <i>Unofficial community port — not affiliated with Cognition or Cursor.</i><br>
+  <i><a href="README.ja.md">日本語版 README</a></i>
 </p>
 
 ---
