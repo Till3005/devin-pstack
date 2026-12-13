@@ -28,7 +28,7 @@
 
 ## What is this?
 
-[pstack](https://github.com/cursor/plugins/tree/main/pstack) is Lauren Tan ([@poteto](https://github.com/poteto))'s public set of agent skills for Cursor — 65 skills encoding how she works: fan-out sub-agents, adversarial review, slop removal, "prove it works" verification, and a set of named engineering principles.
+[pstack](https://github.com/cursor/plugins/tree/main/pstack) is Lauren Tan ([@poteto](https://github.com/poteto))'s public set of agent skills for Cursor — 60 skills encoding how she works: fan-out sub-agents, adversarial review, slop removal, "prove it works" verification, and a set of named engineering principles.
 
 **devin-pstack is not a find-and-replace port.** In a Cloud session it uses cloud-native tools unchanged. On Devin Desktop it is a **full-local** system: subagent fan-out with worktree isolation, launchd-scheduled headless sessions for unattended and overnight runs, Docker/seatbelt isolation, gh-driven PR loops, and local session recall — with no cloud dependency. `blocked` is reserved for physical impossibilities (lid-closed execution, Windows platform coverage) and cloud-resident resources (cloud session history, cloud agent modes), which only a cloud session itself can reach.
 
@@ -54,7 +54,7 @@ Pick your surface. Every path is zero-config after install: skills appear as bar
 
 | Surface | Install | Notes |
 | --- | --- | --- |
-| **Devin Desktop** | `bash scripts/install_local.sh` from a clone, or tell Devin: `install the plugin from github.com/Till3005/devin-pstack` | The script symlinks skills + subagent profiles into Devin's user scan paths — no CLI auth needed, edits apply live. The plugin route installs the GitHub release at account level. |
+| **Devin Desktop** | `bash scripts/install_local.sh` from a clone, or tell Devin: `install the plugin from github.com/Till3005/devin-pstack` | The script symlinks skills + subagent profiles into Devin's user scan paths — no CLI auth needed, edits apply live. The plugin route installs from GitHub at account level. |
 | **Devin CLI** | Same `bash scripts/install_local.sh` | Same scan paths serve CLI sessions. Running sessions themselves requires CLI auth; installing skills never does. |
 | **Devin Cloud** | In the webapp, add the plugin from `github.com/Till3005/devin-pstack` | Cloud sessions load the managed plugin; cloud-native lane behavior is unchanged upstream semantics. |
 | **Webapp** | Same as Cloud — the webapp **is** where account plugins are managed | One click, org- or account-scoped. |
@@ -204,9 +204,9 @@ Each is a skill that fires at the moment its judgment applies — e.g. `laziness
 - ✅ Unit tests cover the execution router and local session memory adapter. CI runs them on every push and pull request.
 - ✅ The local session adapter was smoke-tested against a real Desktop `sessions.db` schema and stayed inside the requested workspace.
 - ✅ In-session fan-out smoke-tested live: a read-only subagent verified plugin structure end-to-end in a Desktop session with zero setup.
-- ✅ Sticky-routing hook verified mechanically: the full state machine (activation → later-turn reinjection → compaction → opt-out) exercised against the shipped `.mjs` under Node. Live-session verification inside a real Desktop session is a documented follow-up.
-- ✅ Repo-guard hook verified mechanically: opt-in discovery (walk-up, `.git` boundary), commit-command matching precision, block/pass/pass-through decisions, the Stop reminder, and fail-open behavior exercised against the shipped `.mjs` under Node. Live-session verification is the same documented follow-up.
-- ✅ Redaction hook verified mechanically: the `updatedToolOutput` contract roundtrip, per-pattern precision (positive and negative corpora), credential-context gating, opt-out config, fail-open paths, and a sub-budget 1MB non-secret scan exercised against the shipped `.mjs` under Node. Live-session verification is the same documented follow-up.
+- ✅ Sticky-routing hook verified mechanically (full state machine against the shipped `.mjs`) and live: in real runtime sessions the hook fires on SessionStart/UserPromptSubmit with the documented stdin shape, activation writes sha256-session-named state files under `$PLUGIN_DATA/sessions`, and injection reaches the session — including one natural interactive session activated by a prose mention. PostCompaction injection remains the one documented unknown (unit-covered, doc-unverified).
+- ✅ Repo-guard hook verified mechanically (discovery, matching precision, block/pass/pass-through, Stop reminder, fail-open) and live: in a real session a `git commit` shell call was intercepted at PreToolUse, the configured verify ran, its failure blocked the commit (no commit created), and the agent relayed the block reason.
+- ✅ Redaction hook verified mechanically (contract roundtrip, per-pattern precision, context gating, opt-out, fail-open, sub-budget scan) and live: in a real session AWS-format secrets in a file-read tool result were replaced before reaching the model — the plaintext never entered the transcript and the agent could not repeat it.
 - ⚠️ The launchd scheduler is implemented and probed but has not run a live overnight job yet; CLI auth is the one-time activation prerequisite, and unattended modes degrade gracefully without it.
 - ⚠️ Background subagent permission behavior is documented from Devin docs but still needs a live foreground/background matrix on each installation.
 - ⚠️ The `benny` automation pack is documented and lane-gated but has not run a live Slack trigger yet.

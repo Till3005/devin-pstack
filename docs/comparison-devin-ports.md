@@ -7,6 +7,8 @@ method was four parallel read-only examiners with a shared rubric, and
 this repo was audited twice under the same rubric by agents told not to
 grade on a curve. Ports drift; verify before trusting any row today.
 
+**Erratum 2026-12-13.** Since audit date this repo landed the lifecycle-hooks arc (sticky routing, opt-in commit guard, secret redaction — all live-verified in real runtime sessions), the event-level evidence layer, native-primitive playbook modernization, and the runtime drift probe. Rows describing this repo's hooks, evidence, and verification capabilities understate the current state; competitor rows are unaffected. See CHANGELOG 1.7.0.
+
 ## The field
 
 Nine public Devin ports existed at audit time. Four are serious
