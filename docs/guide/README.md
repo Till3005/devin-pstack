@@ -1,5 +1,7 @@
 # The pstack guide
 
+Not installed yet? Start with the [five-minute quickstart](../quickstart.md) — it gets you running and proves the install with two experiments. This guide assumes pstack is already in your sessions.
+
 pstack works best when you stop micromanaging the agent. You describe what you want and how you'll know it's done. `/poteto-mode` picks the playbook, runs the other skills as the steps need them, and shows you the evidence. This guide teaches that habit with realistic prompts.
 
 Here's what you'll learn:
