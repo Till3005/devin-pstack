@@ -33,6 +33,12 @@
 
 **devin-pstack は単なる置き換え移植ではありません。** Cloud セッションではクラウドネイティブのツールをそのまま使います。Devin Desktop では**フルローカル**システムです: ワークツリー分離によるサブエージェントのファンアウト、無人・夜間実行のための launchd スケジュール済みヘッドレスセッション、Docker/seatbelt による分離、gh 駆動の PR ループ、ローカルセッションの想起 — クラウド依存なしで。`blocked` は物理的に不可能なもの(クラムシェル状態での実行、Windows プラットフォームカバレッジ)とクラウド常駐リソース(クラウドセッション履歴、クラウドエージェントモード)にだけ予約されています。これらはクラウドセッション自身にしか到達できません。
 
+## ここから始める
+
+- **devin-pstack は初めてですか?** [5 分クイックスタート](docs/quickstart.md) — インストールし、動作を証明し、自分のセッションでガードレールが発火するのを見られます。
+- **上流 pstack や Cursor から来ましたか?** [適応の違い](docs/adaptation-differences.md) — 何が変わらないか、Devin が何を加えるか、基盤の代償は何か。
+- **全体のスタイルを学びたいですか?** [10 章ガイド](docs/guide/README.md)。**タスクの途中で迷いましたか?** 任意のセッションで `/poteto-help` と打ってください。
+
 ## なぜ Devin 上で pstack を回すのか?
 
 Devin はこれらのスキルに、Cursor では持ち得なかった能力を与えます:
@@ -192,6 +198,8 @@ Devin はこれらのスキルに、Cursor では持ち得なかった能力を�
 
 | ドキュメント | 内容 |
 |---|---|
+| [`docs/quickstart.md`](docs/quickstart.md)([日本語版](docs/quickstart.ja.md)) | 5 分の前门: インストール、動作証明、ガードレールの発火を見る |
+| [`docs/adaptation-differences.md`](docs/adaptation-differences.md)([日本語版](docs/adaptation-differences.ja.md)) | 上流 pstack を知っている人へ: レーン、改名、利得、正直な損失 |
 | [`docs/guide/01-setup.md`](docs/guide/01-setup.md) … `10-recipes-and-pitfalls.md` | 10 のウォークスルー: セットアップ → poteto-mode → 理解 → 設計 → 構築 → 検証 → 夜間実行 → 原則 → カスタマイズ → レシピ |
 | [`docs/harness/devin.md`](docs/harness/devin.md) | レーンモデル、Cursor→Devin マッピング、クラウド/ローカル境界 |
 | [`docs/harness/local.md`](docs/harness/local.md) | Desktop セットアップ、プローブ、パーミッション、MCP 接続、トラブルシューティング |

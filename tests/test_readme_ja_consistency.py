@@ -1,21 +1,23 @@
-"""Mechanical consistency between README.md (English master) and README.ja.md.
+"""Mechanical consistency between English master docs and their Japanese
+translations. Covers README.md/README.ja.md and the standalone tutorials.
 
 The Japanese translation must not drift in anything machine-checkable:
 inline-code spans (commands, paths, config keys), fenced code blocks, URLs,
-and markdown link targets. Translation belongs in prose only. If a future
-edit legitimately diverges, whitelist it explicitly here — never silently.
+link targets, section counts, and table structure. Translation belongs in
+prose only. Legitimate asymmetry (the cross-language links themselves) is
+whitelisted explicitly per pair.
 """
 import re
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-EN = (ROOT / 'README.md').read_text(encoding='utf-8')
-JA = (ROOT / 'README.ja.md').read_text(encoding='utf-8')
 
-# Cross-language links are allowed asymmetry: the JA freshness note links to
-# README.md, the EN language link points at README.ja.md.
-ALLOWED_CODE_ASYMMETRY = {'README.md', 'README.ja.md'}
+PAIRS = [
+    ('README.md', 'README.ja.md'),
+    ('docs/quickstart.md', 'docs/quickstart.ja.md'),
+    ('docs/adaptation-differences.md', 'docs/adaptation-differences.ja.md'),
+]
 
 
 def inline_codes(text):
@@ -42,46 +44,54 @@ def multiset(seq):
 
 
 def diff_multiset(a, b):
-    only_a = multiset(a)
+    counts = multiset(a)
     for item, n in multiset(b).items():
-        only_a[item] = only_a.get(item, 0) - n
-        if only_a[item] == 0:
-            del only_a[item]
-    missing_in_a = {k: -v for k, v in only_a.items() if v < 0}
-    extra_in_a = {k: v for k, v in only_a.items() if v > 0}
-    return extra_in_a, missing_in_a
+        counts[item] = counts.get(item, 0) - n
+        if counts[item] == 0:
+            del counts[item]
+    missing = {k: -v for k, v in counts.items() if v < 0}
+    extra = {k: v for k, v in counts.items() if v > 0}
+    return extra, missing
 
 
-class TestReadmeJaConsistency(unittest.TestCase):
-    def test_inline_code_spans_match(self):
-        en_codes = [c for c in inline_codes(EN) if c not in ALLOWED_CODE_ASYMMETRY]
-        ja_codes = [c for c in inline_codes(JA) if c not in ALLOWED_CODE_ASYMMETRY]
+class TestJaConsistency(unittest.TestCase):
+    def check_pair(self, en_path, ja_path):
+        en = (ROOT / en_path).read_text(encoding='utf-8')
+        ja = (ROOT / ja_path).read_text(encoding='utf-8')
+        en_name = Path(en_path).name
+        ja_name = Path(ja_path).name
+        allowed = {en_name, ja_name}
+
+        en_codes = [c for c in inline_codes(en) if c not in allowed]
+        ja_codes = [c for c in inline_codes(ja) if c not in allowed]
         extra_en, extra_ja = diff_multiset(en_codes, ja_codes)
-        self.assertEqual(extra_en, {}, f'in English but missing/different in Japanese: {list(extra_en)[:8]}')
-        self.assertEqual(extra_ja, {}, f'in Japanese but not in English: {list(extra_ja)[:8]}')
+        self.assertEqual(extra_en, {}, f'{en_path}: inline code missing/different in JA: {list(extra_en)[:6]}')
+        self.assertEqual(extra_ja, {}, f'{en_path}: inline code only in JA: {list(extra_ja)[:6]}')
 
-    def test_fenced_code_blocks_identical(self):
-        self.assertEqual(fenced_blocks(EN), fenced_blocks(JA),
-                         'fenced code blocks must be byte-identical across translations')
+        self.assertEqual(fenced_blocks(en), fenced_blocks(ja),
+                         f'{en_path}: fenced code blocks must be byte-identical')
 
-    def test_urls_match(self):
-        self.assertEqual(multiset(urls(EN)), multiset(urls(JA)), 'URL sets diverge')
+        self.assertEqual(multiset(urls(en)), multiset(urls(ja)), f'{en_path}: URL sets diverge')
 
-    def test_link_targets_match(self):
-        en_links = [t for t in link_targets(EN) if t not in ALLOWED_CODE_ASYMMETRY]
-        ja_links = [t for t in link_targets(JA) if t not in ALLOWED_CODE_ASYMMETRY]
-        self.assertEqual(multiset(en_links), multiset(ja_links), 'link targets diverge')
+        # Language-specific links (.ja.md targets) are inherently asymmetric:
+        # the JA translation links readers to JA versions of other docs.
+        skip = lambda t: t in allowed or t.endswith('.ja.md')
+        en_links = [t for t in link_targets(en) if not skip(t)]
+        ja_links = [t for t in link_targets(ja) if not skip(t)]
+        self.assertEqual(multiset(en_links), multiset(ja_links), f'{en_path}: link targets diverge')
 
-    def test_section_headings_count_matches(self):
-        en_heads = re.findall(r'^##+ .+$', EN, re.M)
-        ja_heads = re.findall(r'^##+ .+$', JA, re.M)
-        self.assertEqual(len(en_heads), len(ja_heads),
-                         f'section count diverges: EN {len(en_heads)} vs JA {len(ja_heads)}')
+        en_heads = len(re.findall(r'^##+ .+$', en, re.M))
+        ja_heads = len(re.findall(r'^##+ .+$', ja, re.M))
+        self.assertEqual(en_heads, ja_heads, f'{en_path}: section count {en_heads} vs {ja_heads}')
 
-    def test_table_row_count_matches(self):
-        en_rows = len(re.findall(r'^\|', EN, re.M))
-        ja_rows = len(re.findall(r'^\|', JA, re.M))
-        self.assertEqual(en_rows, ja_rows, f'table row count diverges: EN {en_rows} vs JA {ja_rows}')
+        en_rows = len(re.findall(r'^\|', en, re.M))
+        ja_rows = len(re.findall(r'^\|', ja, re.M))
+        self.assertEqual(en_rows, ja_rows, f'{en_path}: table rows {en_rows} vs {ja_rows}')
+
+    def test_all_pairs(self):
+        for en_path, ja_path in PAIRS:
+            with self.subTest(pair=en_path):
+                self.check_pair(en_path, ja_path)
 
 
 if __name__ == '__main__':

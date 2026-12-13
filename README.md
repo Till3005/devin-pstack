@@ -33,6 +33,12 @@
 
 **devin-pstack is not a find-and-replace port.** In a Cloud session it uses cloud-native tools unchanged. On Devin Desktop it is a **full-local** system: subagent fan-out with worktree isolation, launchd-scheduled headless sessions for unattended and overnight runs, Docker/seatbelt isolation, gh-driven PR loops, and local session recall — with no cloud dependency. `blocked` is reserved for physical impossibilities (lid-closed execution, Windows platform coverage) and cloud-resident resources (cloud session history, cloud agent modes), which only a cloud session itself can reach.
 
+## Start here
+
+- **New to devin-pstack?** The [five-minute quickstart](docs/quickstart.md) — install, prove it works, watch the guardrails fire in your own session.
+- **Coming from upstream pstack or Cursor?** [Adaptation differences](docs/adaptation-differences.md) — what stays the same, what Devin adds, what the substrate costs.
+- **Want the full style?** The [ten-part guide](docs/guide/README.md). **Lost mid-task?** Type `/poteto-help` in any session.
+
 ## Why run pstack on Devin?
 
 Devin gives these skills capabilities they never had on Cursor:
@@ -192,6 +198,8 @@ Each is a skill that fires at the moment its judgment applies — e.g. `laziness
 
 | Doc | Contents |
 |---|---|
+| [`docs/quickstart.md`](docs/quickstart.md) | Five-minute front door: install, prove it works, watch the guardrails fire |
+| [`docs/adaptation-differences.md`](docs/adaptation-differences.md) | For people who know upstream pstack: lanes, renames, gains, honest losses |
 | [`docs/guide/01-setup.md`](docs/guide/01-setup.md) … `10-recipes-and-pitfalls.md` | Ten walkthroughs: setup → poteto-mode → understand → design → build → verify → overnight runs → principles → customization → recipes |
 | [`docs/harness/devin.md`](docs/harness/devin.md) | Lane model, Cursor→Devin mapping, and cloud/local boundaries |
 | [`docs/harness/local.md`](docs/harness/local.md) | Desktop setup, probes, permissions, MCP connection, and troubleshooting |
