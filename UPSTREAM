@@ -8,3 +8,16 @@ repo: cursor/plugins
 path: pstack
 commit: aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb
 version: 0.15.51
+# `dropped` records upstream files adjudicated as deliberately not ported,
+# as one comma-separated line of `<skill>/<relpath>` entries. Reasons for
+# the current entries:
+#   references/bugbot-triage.md — superseded by the adapted
+#     references/review-triage.md (retargeted from Cursor Bugbot to Devin
+#     Review, same decision rubric).
+#   scripts/bootstrap.ts, scripts/bun.lock, scripts/package.json — bun and
+#     commander install machinery; the port runs watch-pr TypeScript under
+#     `node --test` type-stripping with zero runtime dependencies, so there
+#     is nothing to bootstrap or lock.
+# An entry that stops matching an unported upstream file is stale; the
+# checker flags it and it should be removed.
+dropped: poteto-mode/references/bugbot-triage.md, poteto-mode/scripts/bootstrap.ts, poteto-mode/scripts/bun.lock, poteto-mode/scripts/package.json
