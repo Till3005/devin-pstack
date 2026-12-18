@@ -54,6 +54,32 @@ def parse_pin(text: str) -> dict[str, str]:
     return pin
 
 
+def parse_dropped(pin: dict[str, str]) -> set[tuple[str, str]]:
+    """Parse the optional `dropped` pin key into (skill, relpath) pairs.
+
+    Format: one comma-separated line of `<skill>/<relpath>` entries, where
+    relpath is relative to the skill directory. Entries record upstream
+    files that were adjudicated as deliberately not ported, so the report
+    stops warning about them. An entry that no longer matches an unported
+    upstream file is stale and gets flagged in the report.
+    """
+    raw = pin.get('dropped', '').strip()
+    if not raw:
+        return set()
+    out: set[tuple[str, str]] = set()
+    for entry in raw.split(','):
+        entry = entry.strip()
+        if not entry:
+            continue
+        skill, sep, relpath = entry.partition('/')
+        if not sep or not relpath:
+            raise PinError(
+                f'UPSTREAM: dropped entry {entry!r} must look like "<skill>/<relpath>"'
+            )
+        out.add((skill.strip(), relpath.strip()))
+    return out
+
+
 def api_get(path: str, token: str | None):
     url = path if path.startswith('http') else f'{API}/{path}'
     req = urllib.request.Request(
@@ -172,6 +198,7 @@ def classify(
     local: dict[str, dict[str, str]],
     pin_tree: dict[str, dict[str, str]],
     head_tree: dict[str, dict[str, str]],
+    dropped: set[tuple[str, str]] | None = None,
 ) -> dict:
     """Classify drift between local skills and upstream pin/head snapshots.
 
@@ -187,8 +214,11 @@ def classify(
     pin_names = set(pin_tree)
     head_names = set(head_tree)
 
+    dropped = dropped or set()
     changed: dict[str, dict] = {}
     unported: dict[str, list[str]] = {}
+    adjudicated: dict[str, list[str]] = {}
+    missing_pairs: set[tuple[str, str]] = set()
     for skill in sorted(local_names & head_names):
         diff = upstream_file_diff(pin_tree.get(skill, {}), head_tree[skill])
         if skill not in pin_names:
@@ -196,14 +226,21 @@ def classify(
         if any(diff[k] for k in ('added', 'removed', 'modified')):
             changed[skill] = diff
         missing = sorted(set(head_tree[skill]) - set(local[skill]))
-        if missing:
-            unported[skill] = missing
+        kept = [p for p in missing if (skill, p) not in dropped]
+        dropped_here = [p for p in missing if (skill, p) in dropped]
+        if kept:
+            unported[skill] = kept
+        if dropped_here:
+            adjudicated[skill] = dropped_here
+        missing_pairs |= {(skill, p) for p in missing}
 
     return {
         'new_skills': sorted(head_names - local_names),
         'removed_skills': sorted(pin_names & local_names - head_names),
         'changed_skills': changed,
         'unported_files': unported,
+        'adjudicated_drops': adjudicated,
+        'stale_drops': sorted(f'{s}/{p}' for s, p in dropped - missing_pairs),
         'local_only_skills': sorted(local_names - head_names - pin_names),
     }
 
@@ -231,6 +268,7 @@ def build_report(repo_root: Path, token: str | None) -> dict:
     pin_tree = skill_blobs_at(repo, base, pin['commit'], token)
     head_tree = skill_blobs_at(repo, base, head_sha, token)
     local = local_skill_files(repo_root / 'skills')
+    dropped = parse_dropped(pin)
 
     report = {
         'repo': repo,
@@ -252,7 +290,7 @@ def build_report(repo_root: Path, token: str | None) -> dict:
             for c in drift_commits
         ],
     }
-    report.update(classify(local, pin_tree, head_tree))
+    report.update(classify(local, pin_tree, head_tree, dropped))
     report['drift'] = bool(
         report['commits_behind']
         or report['new_skills']
@@ -334,6 +372,16 @@ def render_markdown(report: dict) -> str:
         ]
     else:
         lines.append('- none')
+    lines.append('')
+
+    lines.append('### Adjudicated drops (recorded in UPSTREAM)')
+    if report['adjudicated_drops']:
+        for skill, paths in report['adjudicated_drops'].items():
+            lines.append(f'- `{skill}`: ' + ', '.join(f'`{p}`' for p in paths))
+    else:
+        lines.append('- none')
+    for stale in report['stale_drops']:
+        lines.append(f'- stale: `{stale}` — no longer matches an unported upstream file; remove it from UPSTREAM')
     lines.append('')
 
     if report['local_only_skills']:

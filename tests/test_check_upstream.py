@@ -51,6 +51,21 @@ def make_commit(sha):
     }
 
 
+class ParseDroppedTests(unittest.TestCase):
+    def test_empty_when_key_absent(self):
+        self.assertEqual(cu.parse_dropped({}), set())
+
+    def test_parses_comma_separated_entries(self):
+        pin = {'dropped': 'swarm/scripts/a.ts, poteto-mode/references/b.md'}
+        self.assertEqual(cu.parse_dropped(pin),
+                         {('swarm', 'scripts/a.ts'),
+                          ('poteto-mode', 'references/b.md')})
+
+    def test_entry_without_slash_fails(self):
+        with self.assertRaises(cu.PinError):
+            cu.parse_dropped({'dropped': 'no-slash-here'})
+
+
 class CommitsSincePinTests(unittest.TestCase):
     def test_splits_at_pin(self):
         commits = [make_commit('h3'), make_commit('h2'), make_commit('h1'),
@@ -179,6 +194,40 @@ class ClassifyTests(unittest.TestCase):
                          {'swarm': ['references/extra.md']})
 
 
+class ClassifyDroppedTests(unittest.TestCase):
+    def test_dropped_entries_leave_unported(self):
+        head = {'swarm': {'SKILL.md': 'a', 'references/extra.md': 'e'}}
+        local = {'swarm': {'SKILL.md': 'PORTED'}}
+        out = cu.classify(local, head, head,
+                          {('swarm', 'references/extra.md')})
+        self.assertEqual(out['unported_files'], {})
+        self.assertEqual(out['adjudicated_drops'],
+                         {'swarm': ['references/extra.md']})
+        self.assertEqual(out['stale_drops'], [])
+
+    def test_unadjudicated_files_still_warn(self):
+        head = {'swarm': {'SKILL.md': 'a', 'x.md': '1', 'y.md': '2'}}
+        local = {'swarm': {'SKILL.md': 'PORTED'}}
+        out = cu.classify(local, head, head, {('swarm', 'x.md')})
+        self.assertEqual(out['unported_files'], {'swarm': ['y.md']})
+        self.assertEqual(out['adjudicated_drops'], {'swarm': ['x.md']})
+
+    def test_stale_drop_flagged_when_file_ported_or_gone(self):
+        head = {'swarm': {'SKILL.md': 'a'}}
+        local = {'swarm': {'SKILL.md': 'a'}}
+        out = cu.classify(local, head, head, {('swarm', 'gone.md')})
+        self.assertEqual(out['stale_drops'], ['swarm/gone.md'])
+        self.assertEqual(out['adjudicated_drops'], {})
+
+    def test_no_dropped_param_keeps_legacy_behavior(self):
+        head = {'swarm': {'SKILL.md': 'a', 'references/extra.md': 'e'}}
+        local = {'swarm': {'SKILL.md': 'PORTED'}}
+        out = cu.classify(local, head, head)
+        self.assertEqual(out['unported_files'],
+                         {'swarm': ['references/extra.md']})
+        self.assertEqual(out['adjudicated_drops'], {})
+
+
 class RenderMarkdownTests(unittest.TestCase):
     def test_report_contains_counts_and_commit_links(self):
         report = {
@@ -194,6 +243,8 @@ class RenderMarkdownTests(unittest.TestCase):
                                          'modified': ['SKILL.md'],
                                          'carried_locally': True}},
             'unported_files': {}, 'local_only_skills': ['deslop'],
+            'adjudicated_drops': {'swarm': ['scripts/bun.lock']},
+            'stale_drops': [],
             'drift': True,
         }
         md = cu.render_markdown(report)
@@ -203,6 +254,26 @@ class RenderMarkdownTests(unittest.TestCase):
         self.assertIn('`fresh`', md)
         self.assertIn('`deslop`', md)
         self.assertIn('cursor/plugins/commit/' + 'h' * 40, md)
+        self.assertIn('Adjudicated drops', md)
+        self.assertIn('`scripts/bun.lock`', md)
+
+    def test_render_flags_stale_drops(self):
+        report = {
+            'repo': 'cursor/plugins', 'path': 'pstack',
+            'pin': {'commit': 'p' * 40, 'version': '0.15.44'},
+            'head': {'commit': 'h' * 40, 'date': '2026-12-04T02:00:21Z',
+                     'version': '0.15.51'},
+            'commits_behind': 0, 'pin_found_in_history': True,
+            'commits': [], 'new_skills': [], 'removed_skills': [],
+            'changed_skills': {}, 'unported_files': {},
+            'local_only_skills': [],
+            'adjudicated_drops': {},
+            'stale_drops': ['swarm/scripts/gone.md'],
+            'drift': False,
+        }
+        md = cu.render_markdown(report)
+        self.assertIn('stale: `swarm/scripts/gone.md`', md)
+        self.assertIn('remove it from UPSTREAM', md)
 
 
 if __name__ == '__main__':
