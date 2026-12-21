@@ -62,6 +62,51 @@ class Check:
         return f'{self.status:<8} {self.name:<34} {self.detail}'
 
 
+# Adjudicated runtime surface. Each entry records why the port deliberately
+# does not consume a documented item, so the probe stops asking the same
+# settled question on every run. An entry whose item no longer appears in
+# the findings — upstream removed it, or the port started consuming it —
+# is stale and gets flagged as UNKNOWN so the table cannot rot. Standing
+# risks are never adjudicated: the PostCompaction additionalContext gap
+# stays UNKNOWN because it is a live reliance, not a settled reject.
+ADJUDICATIONS: dict[str, dict[str, str]] = {
+    'hooks.events.new': {
+        'PermissionRequest': 'rejected: auto-approving permissions moves the '
+                             'trust boundary; that gate stays human',
+        'SessionEnd': 'rejected: routing state files are session-keyed and '
+                      'harmless, nothing to clean up; cloud sessions never fire it',
+        'SessionTitle': 'rejected: titles are user-workflow-specific (ticket ids); '
+                        'pstack rewriting them is vanity, not discipline',
+    },
+    'hook.stdout.new-fields': {
+        'hookSpecificOutput.sessionTitle': 'rejected: output side of the '
+                                           'SessionTitle event, same verdict',
+        'hookSpecificOutput.updatedInput': 'rejected: transparent tool-input '
+                                           'rewriting violates least-surprise for '
+                                           'a guardrail layer; block semantics '
+                                           'are already correct',
+    },
+    'docs.events.diverge': {
+        'PreCompact': 'docs gap acknowledged: the section carries no stdin table '
+                      'although its payload fields are changelog-documented; '
+                      'thin upstream docs, nothing consumable for the port',
+    },
+}
+
+
+def partition_adjudicated(items, table):
+    """Split findings into (unadjudicated, adjudicated, stale).
+
+    items: list of finding names. table: item -> reason.
+    Returns (unadjudicated items, [(item, reason)], [stale items]).
+    """
+    items = list(items)
+    unadjudicated = [i for i in items if i not in table]
+    adjudicated = [(i, table[i]) for i in items if i in table]
+    stale = [k for k in table if k not in items]
+    return unadjudicated, adjudicated, stale
+
+
 def strip_fences(text: str) -> str:
     return re.sub(r'```.*?```', '', text, flags=re.DOTALL)
 
@@ -325,9 +370,20 @@ def compare(repo_root: Path, version_dir: Path, plugins_cache: Path) -> list[Che
     events = parse_lifecycle(lifecycle_path.read_text(encoding='utf-8'))
     overview = parse_overview(overview_path.read_text(encoding='utf-8'))
     if set(overview['events']) and set(overview['events']) != set(events):
-        checks.append(Check('UNKNOWN', 'docs.events.diverge',
-                            f'overview table {overview["events"]} != lifecycle '
-                            f'headings {sorted(events)}'))
+        divergent = sorted(set(overview['events']) ^ set(events))
+        table = ADJUDICATIONS.get('docs.events.diverge', {})
+        open_items, settled, stale = partition_adjudicated(divergent, table)
+        if open_items:
+            checks.append(Check('UNKNOWN', 'docs.events.diverge',
+                                f'overview table {overview["events"]} != lifecycle '
+                                f'headings {sorted(events)}'))
+        for item, reason in settled:
+            checks.append(Check('ADJUDICATED', 'docs.events.diverge.settled',
+                                f'{item}: {reason}'))
+        for item in stale:
+            checks.append(Check('UNKNOWN', 'docs.events.diverge.stale',
+                                f'adjudication for {item!r} no longer matches a '
+                                'divergent item — remove or re-judge it'))
     plugins = parse_plugins(plugins_path.read_text(encoding='utf-8')) \
         if plugins_path.exists() else {}
     changelog = changelog_path.read_text(encoding='utf-8') \
@@ -348,10 +404,19 @@ def compare(repo_root: Path, version_dir: Path, plugins_cache: Path) -> list[Che
                             f'{sorted(hooks["events"])} all documented '
                             f'({rel(lifecycle_path)})'))
     new_events = sorted(documented - hooks['events'])
-    if new_events:
+    table = ADJUDICATIONS.get('hooks.events.new', {})
+    open_events, settled, stale = partition_adjudicated(new_events, table)
+    if open_events:
         checks.append(Check('UNKNOWN', 'hooks.events.new',
-                            f'runtime documents events we do not consume: {new_events} '
+                            f'runtime documents events we do not consume: {open_events} '
                             f'({rel(lifecycle_path)}) — decide if the port should care'))
+    for item, reason in settled:
+        checks.append(Check('ADJUDICATED', 'hooks.events.new.settled',
+                            f'{item}: {reason}'))
+    for item in stale:
+        checks.append(Check('UNKNOWN', 'hooks.events.new.stale',
+                            f'adjudication for {item!r} no longer matches an '
+                            'unconsumed event — remove or re-judge it'))
 
     # --- routing hook's event set vs documented events ----------------------
     mjs_path = repo_root / HOOK_SCRIPT
@@ -413,9 +478,18 @@ def compare(repo_root: Path, version_dir: Path, plugins_cache: Path) -> list[Che
     new_out = sorted(out_fields - {'decision', 'reason',
                                    'hookSpecificOutput.hookEventName',
                                    'hookSpecificOutput.additionalContext'})
-    if new_out:
+    table = ADJUDICATIONS.get('hook.stdout.new-fields', {})
+    open_out, settled, stale = partition_adjudicated(new_out, table)
+    if open_out:
         checks.append(Check('UNKNOWN', 'hook.stdout.new-fields',
-                            f'documented output fields we do not use: {new_out}'))
+                            f'documented output fields we do not use: {open_out}'))
+    for item, reason in settled:
+        checks.append(Check('ADJUDICATED', 'hook.stdout.new-fields.settled',
+                            f'{item}: {reason}'))
+    for item in stale:
+        checks.append(Check('UNKNOWN', 'hook.stdout.new-fields.stale',
+                            f'adjudication for {item!r} no longer matches an '
+                            'unused field — remove or re-judge it'))
 
     # --- matcher semantics ----------------------------------------------------
     if overview.get('matcher_is_regex'):
@@ -496,8 +570,10 @@ def main(argv: list[str] | None = None) -> int:
         print(c.line())
     drift = [c for c in checks if c.status == 'DRIFT']
     unknown = [c for c in checks if c.status == 'UNKNOWN']
-    print(f'{len(checks) - len(drift) - len(unknown)} VERIFIED, '
-          f'{len(unknown)} UNKNOWN, {len(drift)} DRIFT')
+    adjudicated = [c for c in checks if c.status == 'ADJUDICATED']
+    verified = len(checks) - len(drift) - len(unknown) - len(adjudicated)
+    print(f'{verified} VERIFIED, {len(unknown)} UNKNOWN, {len(drift)} DRIFT, '
+          f'{len(adjudicated)} ADJUDICATED')
     return 1 if drift else 0
 
 

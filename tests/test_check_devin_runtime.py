@@ -158,6 +158,27 @@ HOOKS_JSON = {
 }
 
 
+class PartitionAdjudicatedTests(unittest.TestCase):
+    def test_unadjudicated_pass_through(self):
+        un, settled, stale = cr.partition_adjudicated(['A', 'B'], {'A': 'r'})
+        self.assertEqual(un, ['B'])
+        self.assertEqual(settled, [('A', 'r')])
+        self.assertEqual(stale, [])
+
+    def test_stale_entries_flagged(self):
+        un, settled, stale = cr.partition_adjudicated(['A'], {'A': 'r', 'Z': 'x'})
+        self.assertEqual(stale, ['Z'])
+
+    def test_empty_table_is_open(self):
+        un, settled, stale = cr.partition_adjudicated(['A'], {})
+        self.assertEqual((un, settled, stale), (['A'], [], []))
+
+    def test_adjudication_table_keys_are_known_checks(self):
+        known = {'hooks.events.new', 'hook.stdout.new-fields',
+                 'docs.events.diverge'}
+        self.assertEqual(set(cr.ADJUDICATIONS), known)
+
+
 class ParseLifecycleTests(unittest.TestCase):
     def test_events_fields_and_cloud_caveat(self):
         events = cr.parse_lifecycle(LIFECYCLE)
